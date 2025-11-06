@@ -1,0 +1,28 @@
+<UserControl x:Class="QuickBooksClone.Views.JournalEntriesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="Journal Entries" FontSize="32" FontWeight="Bold" Margin="0,0,0,20"/>
+
+        <DataGrid Grid.Row="1" ItemsSource="{Binding JournalEntries}"
+                  AutoGenerateColumns="False"
+                  CanUserAddRows="False"
+                  Background="White"
+                  BorderBrush="#BDC3C7">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Journal #" Binding="{Binding JournalNumber}" Width="120"/>
+                <DataGridTextColumn Header="Date" Binding="{Binding EntryDate, StringFormat=d}" Width="100"/>
+                <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*"/>
+                <DataGridTextColumn Header="Total Debits" Binding="{Binding TotalDebits, StringFormat=C}" Width="150"/>
+                <DataGridTextColumn Header="Total Credits" Binding="{Binding TotalCredits, StringFormat=C}" Width="150"/>
+                <DataGridCheckBoxColumn Header="Posted" Binding="{Binding IsPosted}" Width="80"/>
+                <DataGridCheckBoxColumn Header="Balanced" Binding="{Binding IsBalanced}" Width="80"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </Grid>
+</UserControl>

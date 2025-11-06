@@ -1,0 +1,226 @@
+using Microsoft.EntityFrameworkCore;
+using QuickBooksClone.Core.Models;
+
+namespace QuickBooksClone.Data
+{
+    public class AccountingDbContext : DbContext
+    {
+        public AccountingDbContext(DbContextOptions<AccountingDbContext> options)
+            : base(options)
+        {
+        }
+
+        public DbSet<Account> Accounts { get; set; } = null!;
+        public DbSet<Customer> Customers { get; set; } = null!;
+        public DbSet<Vendor> Vendors { get; set; } = null!;
+        public DbSet<Invoice> Invoices { get; set; } = null!;
+        public DbSet<InvoiceLine> InvoiceLines { get; set; } = null!;
+        public DbSet<Bill> Bills { get; set; } = null!;
+        public DbSet<BillLine> BillLines { get; set; } = null!;
+        public DbSet<Payment> Payments { get; set; } = null!;
+        public DbSet<JournalEntry> JournalEntries { get; set; } = null!;
+        public DbSet<JournalEntryLine> JournalEntryLines { get; set; } = null!;
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            // Configure Account
+            modelBuilder.Entity<Account>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.AccountNumber).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.Balance).HasPrecision(18, 2);
+
+                entity.HasOne(e => e.ParentAccount)
+                    .WithMany(e => e.SubAccounts)
+                    .HasForeignKey(e => e.ParentAccountId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.AccountNumber).IsUnique();
+            });
+
+            // Configure Customer
+            modelBuilder.Entity<Customer>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.CustomerNumber).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.CompanyName).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.Email).HasMaxLength(100);
+                entity.Property(e => e.Phone).HasMaxLength(50);
+                entity.Property(e => e.Balance).HasPrecision(18, 2);
+                entity.Property(e => e.CreditLimit).HasPrecision(18, 2);
+
+                entity.HasIndex(e => e.CustomerNumber).IsUnique();
+            });
+
+            // Configure Vendor
+            modelBuilder.Entity<Vendor>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.VendorNumber).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.CompanyName).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.Email).HasMaxLength(100);
+                entity.Property(e => e.Phone).HasMaxLength(50);
+                entity.Property(e => e.Balance).HasPrecision(18, 2);
+
+                entity.HasIndex(e => e.VendorNumber).IsUnique();
+            });
+
+            // Configure Invoice
+            modelBuilder.Entity<Invoice>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.InvoiceNumber).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.TaxRate).HasPrecision(5, 2);
+                entity.Property(e => e.AmountPaid).HasPrecision(18, 2);
+
+                entity.HasOne(e => e.Customer)
+                    .WithMany(e => e.Invoices)
+                    .HasForeignKey(e => e.CustomerId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.InvoiceNumber).IsUnique();
+            });
+
+            // Configure InvoiceLine
+            modelBuilder.Entity<InvoiceLine>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.Quantity).HasPrecision(18, 4);
+                entity.Property(e => e.UnitPrice).HasPrecision(18, 2);
+
+                entity.HasOne(e => e.Invoice)
+                    .WithMany(e => e.InvoiceLines)
+                    .HasForeignKey(e => e.InvoiceId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.Account)
+                    .WithMany()
+                    .HasForeignKey(e => e.AccountId)
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+            // Configure Bill
+            modelBuilder.Entity<Bill>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.BillNumber).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.TaxRate).HasPrecision(5, 2);
+                entity.Property(e => e.AmountPaid).HasPrecision(18, 2);
+
+                entity.HasOne(e => e.Vendor)
+                    .WithMany(e => e.Bills)
+                    .HasForeignKey(e => e.VendorId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.BillNumber).IsUnique();
+            });
+
+            // Configure BillLine
+            modelBuilder.Entity<BillLine>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.Quantity).HasPrecision(18, 4);
+                entity.Property(e => e.UnitPrice).HasPrecision(18, 2);
+
+                entity.HasOne(e => e.Bill)
+                    .WithMany(e => e.BillLines)
+                    .HasForeignKey(e => e.BillId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.Account)
+                    .WithMany()
+                    .HasForeignKey(e => e.AccountId)
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+            // Configure Payment
+            modelBuilder.Entity<Payment>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.PaymentNumber).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.Amount).HasPrecision(18, 2);
+
+                entity.HasOne(e => e.Invoice)
+                    .WithMany(e => e.Payments)
+                    .HasForeignKey(e => e.InvoiceId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Bill)
+                    .WithMany(e => e.Payments)
+                    .HasForeignKey(e => e.BillId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.PaymentNumber).IsUnique();
+            });
+
+            // Configure JournalEntry
+            modelBuilder.Entity<JournalEntry>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.JournalNumber).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.Description).HasMaxLength(500);
+
+                entity.HasIndex(e => e.JournalNumber).IsUnique();
+            });
+
+            // Configure JournalEntryLine
+            modelBuilder.Entity<JournalEntryLine>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.DebitAmount).HasPrecision(18, 2);
+                entity.Property(e => e.CreditAmount).HasPrecision(18, 2);
+
+                entity.HasOne(e => e.JournalEntry)
+                    .WithMany(e => e.JournalEntryLines)
+                    .HasForeignKey(e => e.JournalEntryId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.Account)
+                    .WithMany(e => e.JournalEntryLines)
+                    .HasForeignKey(e => e.AccountId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // Seed initial data
+            SeedData(modelBuilder);
+        }
+
+        private void SeedData(ModelBuilder modelBuilder)
+        {
+            // Seed default Chart of Accounts
+            modelBuilder.Entity<Account>().HasData(
+                // Assets
+                new Account { Id = 1, AccountNumber = "1000", Name = "Cash", Type = AccountType.Asset, Category = AccountCategory.CurrentAsset, Balance = 0 },
+                new Account { Id = 2, AccountNumber = "1200", Name = "Accounts Receivable", Type = AccountType.Asset, Category = AccountCategory.CurrentAsset, Balance = 0 },
+                new Account { Id = 3, AccountNumber = "1500", Name = "Inventory", Type = AccountType.Asset, Category = AccountCategory.CurrentAsset, Balance = 0 },
+                new Account { Id = 4, AccountNumber = "1700", Name = "Equipment", Type = AccountType.Asset, Category = AccountCategory.FixedAsset, Balance = 0 },
+
+                // Liabilities
+                new Account { Id = 5, AccountNumber = "2000", Name = "Accounts Payable", Type = AccountType.Liability, Category = AccountCategory.CurrentLiability, Balance = 0 },
+                new Account { Id = 6, AccountNumber = "2100", Name = "Sales Tax Payable", Type = AccountType.Liability, Category = AccountCategory.CurrentLiability, Balance = 0 },
+                new Account { Id = 7, AccountNumber = "2500", Name = "Long-term Loan", Type = AccountType.Liability, Category = AccountCategory.LongTermLiability, Balance = 0 },
+
+                // Equity
+                new Account { Id = 8, AccountNumber = "3000", Name = "Owner's Equity", Type = AccountType.Equity, Category = AccountCategory.Equity, Balance = 0 },
+                new Account { Id = 9, AccountNumber = "3900", Name = "Retained Earnings", Type = AccountType.Equity, Category = AccountCategory.Equity, Balance = 0 },
+
+                // Revenue
+                new Account { Id = 10, AccountNumber = "4000", Name = "Sales Revenue", Type = AccountType.Revenue, Category = AccountCategory.Income, Balance = 0 },
+                new Account { Id = 11, AccountNumber = "4100", Name = "Service Revenue", Type = AccountType.Revenue, Category = AccountCategory.Income, Balance = 0 },
+
+                // Expenses
+                new Account { Id = 12, AccountNumber = "5000", Name = "Cost of Goods Sold", Type = AccountType.Expense, Category = AccountCategory.CostOfGoodsSold, Balance = 0 },
+                new Account { Id = 13, AccountNumber = "6000", Name = "Rent Expense", Type = AccountType.Expense, Category = AccountCategory.Expense, Balance = 0 },
+                new Account { Id = 14, AccountNumber = "6100", Name = "Utilities Expense", Type = AccountType.Expense, Category = AccountCategory.Expense, Balance = 0 },
+                new Account { Id = 15, AccountNumber = "6200", Name = "Salary Expense", Type = AccountType.Expense, Category = AccountCategory.Expense, Balance = 0 }
+            );
+        }
+    }
+}
