@@ -4,25 +4,70 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0" Text="Journal Entries" FontSize="32" FontWeight="Bold" Margin="0,0,0,20"/>
 
-        <DataGrid Grid.Row="1" ItemsSource="{Binding JournalEntries}"
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,15">
+            <Button Content="New Entry" Command="{Binding NewEntryCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Edit Draft" Command="{Binding EditEntryCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Post" Command="{Binding PostEntryCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Void" Command="{Binding VoidEntryCommand}"
+                    Style="{StaticResource DangerButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Delete Draft" Command="{Binding DeleteDraftCommand}"
+                    Style="{StaticResource DangerButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,30,0"/>
+            <Button Content="Close the Books..." Command="{Binding CloseBooksCommand}"
+                    Style="{StaticResource DangerButtonStyle}"/>
+        </StackPanel>
+
+        <DataGrid Grid.Row="2" ItemsSource="{Binding JournalEntries}"
+                  SelectedItem="{Binding SelectedEntry}"
                   AutoGenerateColumns="False"
                   CanUserAddRows="False"
+                  IsReadOnly="True"
                   Background="White"
                   BorderBrush="#BDC3C7">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Journal #" Binding="{Binding JournalNumber}" Width="120"/>
+                <DataGridTextColumn Header="Journal #" Binding="{Binding JournalNumber}" Width="110"/>
                 <DataGridTextColumn Header="Date" Binding="{Binding EntryDate, StringFormat=d}" Width="100"/>
                 <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*"/>
-                <DataGridTextColumn Header="Total Debits" Binding="{Binding TotalDebits, StringFormat=C}" Width="150"/>
-                <DataGridTextColumn Header="Total Credits" Binding="{Binding TotalCredits, StringFormat=C}" Width="150"/>
-                <DataGridCheckBoxColumn Header="Posted" Binding="{Binding IsPosted}" Width="80"/>
-                <DataGridCheckBoxColumn Header="Balanced" Binding="{Binding IsBalanced}" Width="80"/>
+                <DataGridTextColumn Header="Source" Binding="{Binding SourceType}" Width="130"/>
+                <DataGridTextColumn Header="Debits" Binding="{Binding TotalDebits, StringFormat=C}" Width="120"/>
+                <DataGridTextColumn Header="Credits" Binding="{Binding TotalCredits, StringFormat=C}" Width="120"/>
+                <DataGridCheckBoxColumn Header="Posted" Binding="{Binding IsPosted}" Width="70"/>
+                <DataGridCheckBoxColumn Header="Reversed" Binding="{Binding IsReversed}" Width="80"/>
             </DataGrid.Columns>
+
+            <DataGrid.RowDetailsTemplate>
+                <DataTemplate>
+                    <Border Background="#F8F9FA" Padding="30,10,10,10">
+                        <ItemsControl ItemsSource="{Binding JournalEntryLines}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="250"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="120"/>
+                                            <ColumnDefinition Width="120"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Account.Name}" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Description}" Foreground="#7F8C8D"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding DebitAmount, StringFormat=C}" HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding CreditAmount, StringFormat=C}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </DataTemplate>
+            </DataGrid.RowDetailsTemplate>
         </DataGrid>
     </Grid>
 </UserControl>

@@ -8,11 +8,30 @@ A comprehensive desktop accounting management application similar to QuickBooks,
 - **Dashboard** - Overview of financial metrics and key performance indicators
 - **Customer Management** - Track customers, contact information, and balances
 - **Vendor Management** - Manage vendors and supplier information
-- **Invoicing** - Create and manage customer invoices with line items
-- **Bill Management** - Track vendor bills and expenses
+- **Invoicing** - Full invoice editor with line items, income account selection, draft/post workflow
+- **Bill Management** - Full bill editor with line items, expense account selection, draft/post workflow
 - **Chart of Accounts** - Complete accounting system with Assets, Liabilities, Equity, Revenue, and Expenses
-- **Journal Entries** - Manual double-entry bookkeeping system
+- **Journal Entries** - Manual double-entry bookkeeping with debit/credit editor and balance validation
 - **Financial Reports** - Balance Sheet, Profit & Loss Statement, and more
+
+### Double-Entry Accounting Engine
+Every transaction automatically posts to the general ledger:
+
+| Transaction | Journal Entry |
+|---|---|
+| Post Invoice | Dr Accounts Receivable / Cr Income account(s) per line / Cr Sales Tax Payable |
+| Post Bill | Dr Expense account(s) per line + Dr Taxes & Licenses / Cr Accounts Payable |
+| Receive Payment | Dr Deposit-to account / Cr Accounts Receivable |
+| Pay Bills | Dr Accounts Payable / Cr Payment account |
+| Void | Reversing entry (originals are never deleted - full audit trail) |
+| Close Books | Income/expense accounts zeroed into Retained Earnings, period locked |
+
+- **Draft → Post workflow** - Invoices, bills, and journal entries start as editable drafts; posting them writes to the ledger and makes them immutable
+- **Receive Payments** - Apply one customer payment across multiple invoices, with partial payment support and auto-apply
+- **Pay Bills** - Select open bills across vendors, choose the payment account; one payment is recorded per vendor
+- **Void, never delete** - Posted transactions are voided with reversing entries, preserving the audit trail
+- **Closing the books** - Period-end close rolls net income into Retained Earnings and locks the closed period against changes
+- **Ledger-derived balances** - Account balances are always recalculated from posted journal entry lines, never stored ad hoc
 
 ### Technical Features
 - **Modern WPF UI** - Clean, intuitive user interface with MVVM architecture
@@ -145,11 +164,33 @@ The dashboard provides an overview of your business metrics:
 4. Use **Delete** to remove selected customer
 
 ### Creating Invoices
-1. Navigate to **Invoices**
-2. Click **Create Invoice**
-3. Select a customer
-4. Add line items with descriptions, quantities, and prices
-5. The system automatically calculates totals and taxes
+1. Navigate to **Invoices** and click **New Invoice**
+2. Select a customer, set dates and tax rate
+3. Add line items with descriptions, quantities, prices, and income accounts
+4. Click **Save Draft** to keep editing later, or **Save & Post** to post to the general ledger
+5. Posted invoices are immutable - use **Void** to reverse one
+
+### Receiving Payments
+1. Navigate to **Invoices** and click **Receive Payment**
+2. Select the customer - their open invoices are listed
+3. Enter the amount received and click **Auto Apply**, or type amounts per invoice
+4. Choose the deposit account and click **Save Payment** - the ledger entry posts automatically
+
+### Entering and Paying Bills
+1. Navigate to **Bills**, click **New Bill**, choose a vendor and expense accounts, then **Save & Post**
+2. Click **Pay Bills**, tick the bills to pay, choose the payment account, and click **Pay Selected Bills**
+3. One payment (one check) is recorded per vendor
+
+### Journal Entries
+1. Navigate to **Journal Entries** and click **New Entry**
+2. Add lines with account, debit or credit amounts - the balance indicator shows when debits equal credits
+3. **Post** only succeeds when the entry balances
+
+### Closing the Books
+1. Navigate to **Journal Entries** and click **Close the Books...**
+2. Pick the closing date and review the net income preview
+3. Confirming posts a closing entry (income/expenses → Retained Earnings) and locks the period:
+   nothing dated on or before the closing date can be added, posted, or voided afterward
 
 ### Chart of Accounts
 The system comes pre-configured with standard accounts:

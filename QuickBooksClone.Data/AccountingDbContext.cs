@@ -18,8 +18,10 @@ namespace QuickBooksClone.Data
         public DbSet<Bill> Bills { get; set; } = null!;
         public DbSet<BillLine> BillLines { get; set; } = null!;
         public DbSet<Payment> Payments { get; set; } = null!;
+        public DbSet<PaymentApplication> PaymentApplications { get; set; } = null!;
         public DbSet<JournalEntry> JournalEntries { get; set; } = null!;
         public DbSet<JournalEntryLine> JournalEntryLines { get; set; } = null!;
+        public DbSet<CompanySettings> CompanySettings { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -146,17 +148,51 @@ namespace QuickBooksClone.Data
                 entity.Property(e => e.PaymentNumber).IsRequired().HasMaxLength(50);
                 entity.Property(e => e.Amount).HasPrecision(18, 2);
 
+                entity.HasOne(e => e.Customer)
+                    .WithMany()
+                    .HasForeignKey(e => e.CustomerId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.Vendor)
+                    .WithMany()
+                    .HasForeignKey(e => e.VendorId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.DepositToAccount)
+                    .WithMany()
+                    .HasForeignKey(e => e.DepositToAccountId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.PaymentNumber).IsUnique();
+            });
+
+            // Configure PaymentApplication
+            modelBuilder.Entity<PaymentApplication>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Amount).HasPrecision(18, 2);
+
+                entity.HasOne(e => e.Payment)
+                    .WithMany(e => e.Applications)
+                    .HasForeignKey(e => e.PaymentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
                 entity.HasOne(e => e.Invoice)
-                    .WithMany(e => e.Payments)
+                    .WithMany(e => e.PaymentApplications)
                     .HasForeignKey(e => e.InvoiceId)
                     .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(e => e.Bill)
-                    .WithMany(e => e.Payments)
+                    .WithMany(e => e.PaymentApplications)
                     .HasForeignKey(e => e.BillId)
                     .OnDelete(DeleteBehavior.Restrict);
+            });
 
-                entity.HasIndex(e => e.PaymentNumber).IsUnique();
+            // Configure CompanySettings
+            modelBuilder.Entity<CompanySettings>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.CompanyName).HasMaxLength(200);
             });
 
             // Configure JournalEntry
@@ -219,7 +255,9 @@ namespace QuickBooksClone.Data
                 new Account { Id = 12, AccountNumber = "5000", Name = "Cost of Goods Sold", Type = AccountType.Expense, Category = AccountCategory.CostOfGoodsSold, Balance = 0 },
                 new Account { Id = 13, AccountNumber = "6000", Name = "Rent Expense", Type = AccountType.Expense, Category = AccountCategory.Expense, Balance = 0 },
                 new Account { Id = 14, AccountNumber = "6100", Name = "Utilities Expense", Type = AccountType.Expense, Category = AccountCategory.Expense, Balance = 0 },
-                new Account { Id = 15, AccountNumber = "6200", Name = "Salary Expense", Type = AccountType.Expense, Category = AccountCategory.Expense, Balance = 0 }
+                new Account { Id = 15, AccountNumber = "6200", Name = "Salary Expense", Type = AccountType.Expense, Category = AccountCategory.Expense, Balance = 0 },
+                new Account { Id = 16, AccountNumber = "6300", Name = "Taxes & Licenses", Type = AccountType.Expense, Category = AccountCategory.Expense, Balance = 0 },
+                new Account { Id = 17, AccountNumber = "6900", Name = "Miscellaneous Expense", Type = AccountType.Expense, Category = AccountCategory.Expense, Balance = 0 }
             );
         }
     }

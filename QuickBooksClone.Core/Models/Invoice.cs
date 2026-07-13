@@ -29,7 +29,7 @@ namespace QuickBooksClone.Core.Models
 
         // Navigation properties
         public ICollection<InvoiceLine> InvoiceLines { get; set; } = new List<InvoiceLine>();
-        public ICollection<Payment> Payments { get; set; } = new List<Payment>();
+        public ICollection<PaymentApplication> PaymentApplications { get; set; } = new List<PaymentApplication>();
     }
 
     public class InvoiceLine

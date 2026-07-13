@@ -1,24 +1,30 @@
+using Microsoft.EntityFrameworkCore;
 using QuickBooksClone.Core.Models;
 using QuickBooksClone.Data;
-using Microsoft.EntityFrameworkCore;
+using QuickBooksClone.Data.Services;
+using System;
 using System.Collections.ObjectModel;
-using System.Threading.Tasks;
-using System.Windows.Input;
 using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Input;
 
 namespace QuickBooksClone.ViewModels
 {
     public class AccountsViewModel : ViewModelBase
     {
         private readonly AccountingDbContext _context;
+        private readonly PostingService _postingService;
         private ObservableCollection<Account> _accounts = new();
         private Account? _selectedAccount;
 
-        public AccountsViewModel(AccountingDbContext context)
+        public AccountsViewModel(AccountingDbContext context, PostingService postingService)
         {
             _context = context;
+            _postingService = postingService;
             AddAccountCommand = new RelayCommand(_ => AddAccount());
-            DeleteAccountCommand = new RelayCommand(_ => DeleteAccount(), _ => SelectedAccount != null);
+            DeleteAccountCommand = new RelayCommand(async _ => await DeleteAccountAsync(), _ => SelectedAccount != null);
+            RecalculateCommand = new RelayCommand(async _ => await RecalculateAsync());
             _ = LoadAccountsAsync();
         }
 
@@ -36,6 +42,7 @@ namespace QuickBooksClone.ViewModels
 
         public ICommand AddAccountCommand { get; }
         public ICommand DeleteAccountCommand { get; }
+        public ICommand RecalculateCommand { get; }
 
         private async Task LoadAccountsAsync()
         {
@@ -64,13 +71,43 @@ namespace QuickBooksClone.ViewModels
             SelectedAccount = newAccount;
         }
 
-        private void DeleteAccount()
+        private async Task DeleteAccountAsync()
         {
-            if (SelectedAccount != null && SelectedAccount.Id > 15) // Don't delete seed accounts
+            if (SelectedAccount == null) return;
+
+            // System/seed accounts and accounts with ledger activity cannot be deleted
+            if (SelectedAccount.Id <= 17)
             {
-                _context.Accounts.Remove(SelectedAccount);
-                _context.SaveChanges();
-                Accounts.Remove(SelectedAccount);
+                MessageBox.Show("Built-in accounts cannot be deleted.", "Chart of Accounts",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            bool hasActivity = await _context.JournalEntryLines
+                .AnyAsync(l => l.AccountId == SelectedAccount.Id);
+            if (hasActivity)
+            {
+                MessageBox.Show(
+                    "This account has ledger activity and cannot be deleted. Mark it inactive instead.",
+                    "Chart of Accounts", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            _context.Accounts.Remove(SelectedAccount);
+            await _context.SaveChangesAsync();
+            Accounts.Remove(SelectedAccount);
+        }
+
+        private async Task RecalculateAsync()
+        {
+            try
+            {
+                await _postingService.RecalculateBalancesAsync();
+                await LoadAccountsAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "Recalculate Failed", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }

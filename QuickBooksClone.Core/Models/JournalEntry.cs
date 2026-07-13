@@ -5,7 +5,8 @@ using System.Linq;
 namespace QuickBooksClone.Core.Models
 {
     /// <summary>
-    /// Represents a manual journal entry
+    /// Represents a journal entry in the general ledger. Every posted transaction
+    /// (invoice, bill, payment, manual entry, reversal, closing entry) is represented here.
     /// </summary>
     public class JournalEntry
     {
@@ -17,6 +18,19 @@ namespace QuickBooksClone.Core.Models
         public bool IsPosted { get; set; }
         public DateTime? PostedDate { get; set; }
         public string Notes { get; set; } = string.Empty;
+
+        /// <summary>What kind of transaction generated this entry.</summary>
+        public JournalSourceType SourceType { get; set; } = JournalSourceType.Manual;
+
+        /// <summary>Id of the source document (Invoice.Id, Bill.Id, Payment.Id) when system-generated.</summary>
+        public int? SourceId { get; set; }
+
+        /// <summary>When this entry is a reversal, the Id of the entry it reverses.</summary>
+        public int? ReversedEntryId { get; set; }
+
+        /// <summary>True once a reversing entry has been created against this entry.</summary>
+        public bool IsReversed { get; set; }
+
         public decimal TotalDebits => JournalEntryLines.Where(l => l.DebitAmount > 0).Sum(l => l.DebitAmount);
         public decimal TotalCredits => JournalEntryLines.Where(l => l.CreditAmount > 0).Sum(l => l.CreditAmount);
         public bool IsBalanced => Math.Abs(TotalDebits - TotalCredits) < 0.01m;
@@ -38,5 +52,16 @@ namespace QuickBooksClone.Core.Models
         public string Description { get; set; } = string.Empty;
         public decimal DebitAmount { get; set; }
         public decimal CreditAmount { get; set; }
+    }
+
+    public enum JournalSourceType
+    {
+        Manual,
+        Invoice,
+        Bill,
+        CustomerPayment,
+        VendorPayment,
+        Reversal,
+        Closing
     }
 }

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using QuickBooksClone.Data;
 using QuickBooksClone.Data.Repositories;
+using QuickBooksClone.Data.Services;
 using QuickBooksClone.Licensing;
 using QuickBooksClone.ViewModels;
 using QuickBooksClone.Views;
@@ -26,6 +27,9 @@ namespace QuickBooksClone
 
                     // Repositories
                     services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+
+                    // Posting engine
+                    services.AddScoped<PostingService>();
 
                     // ViewModels
                     services.AddTransient<MainViewModel>();
@@ -149,10 +153,9 @@ namespace QuickBooksClone
             using var scope = _host.Services.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<AccountingDbContext>();
 
-            // Apply any pending migrations
-            await context.Database.MigrateAsync();
-
-            // Ensure database is created
+            // Create the database with the full model on first run.
+            // (Do not call MigrateAsync here - with no migrations defined it would
+            // create an empty database and EnsureCreated would then skip table creation.)
             await context.Database.EnsureCreatedAsync();
         }
 

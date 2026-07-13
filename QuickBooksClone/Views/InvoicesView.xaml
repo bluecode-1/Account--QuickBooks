@@ -11,16 +11,26 @@
         <TextBlock Grid.Row="0" Text="Invoices" FontSize="32" FontWeight="Bold" Margin="0,0,0,20"/>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,15">
-            <Button Content="Create Invoice" Command="{Binding AddInvoiceCommand}"
+            <Button Content="New Invoice" Command="{Binding NewInvoiceCommand}"
                     Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
-            <Button Content="Delete" Command="{Binding DeleteInvoiceCommand}"
-                    Style="{StaticResource DangerButtonStyle}"/>
+            <Button Content="Edit Draft" Command="{Binding EditInvoiceCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Post" Command="{Binding PostInvoiceCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Receive Payment" Command="{Binding ReceivePaymentCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Void" Command="{Binding VoidInvoiceCommand}"
+                    Style="{StaticResource DangerButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Delete Draft" Command="{Binding DeleteDraftCommand}"
+                    Style="{StaticResource DangerButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Refresh" Command="{Binding RefreshCommand}"/>
         </StackPanel>
 
         <DataGrid Grid.Row="2" ItemsSource="{Binding Invoices}"
                   SelectedItem="{Binding SelectedInvoice}"
                   AutoGenerateColumns="False"
                   CanUserAddRows="False"
+                  IsReadOnly="True"
                   Background="White"
                   BorderBrush="#BDC3C7">
             <DataGrid.Columns>
@@ -28,9 +38,10 @@
                 <DataGridTextColumn Header="Customer" Binding="{Binding Customer.CompanyName}" Width="*"/>
                 <DataGridTextColumn Header="Date" Binding="{Binding InvoiceDate, StringFormat=d}" Width="100"/>
                 <DataGridTextColumn Header="Due Date" Binding="{Binding DueDate, StringFormat=d}" Width="100"/>
-                <DataGridTextColumn Header="Total" Binding="{Binding Total, StringFormat=C}" Width="120"/>
-                <DataGridTextColumn Header="Balance" Binding="{Binding Balance, StringFormat=C}" Width="120"/>
-                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="100"/>
+                <DataGridTextColumn Header="Total" Binding="{Binding Total, StringFormat=C}" Width="110"/>
+                <DataGridTextColumn Header="Paid" Binding="{Binding AmountPaid, StringFormat=C}" Width="110"/>
+                <DataGridTextColumn Header="Balance" Binding="{Binding Balance, StringFormat=C}" Width="110"/>
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="110"/>
             </DataGrid.Columns>
         </DataGrid>
     </Grid>

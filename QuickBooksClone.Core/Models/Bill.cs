@@ -15,7 +15,7 @@ namespace QuickBooksClone.Core.Models
         public Vendor Vendor { get; set; } = null!;
         public DateTime BillDate { get; set; } = DateTime.Now;
         public DateTime DueDate { get; set; }
-        public BillStatus Status { get; set; } = BillStatus.Open;
+        public BillStatus Status { get; set; } = BillStatus.Draft;
         public string ReferenceNumber { get; set; } = string.Empty;
         public string Notes { get; set; } = string.Empty;
         public decimal SubTotal => BillLines.Sum(l => l.Total);
@@ -29,7 +29,7 @@ namespace QuickBooksClone.Core.Models
 
         // Navigation properties
         public ICollection<BillLine> BillLines { get; set; } = new List<BillLine>();
-        public ICollection<Payment> Payments { get; set; } = new List<Payment>();
+        public ICollection<PaymentApplication> PaymentApplications { get; set; } = new List<PaymentApplication>();
     }
 
     public class BillLine
@@ -48,6 +48,7 @@ namespace QuickBooksClone.Core.Models
 
     public enum BillStatus
     {
+        Draft,
         Open,
         PartiallyPaid,
         Paid,
