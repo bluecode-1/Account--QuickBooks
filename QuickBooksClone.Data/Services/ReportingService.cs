@@ -43,6 +43,82 @@ namespace QuickBooksClone.Data.Services
         public bool MeetsThreshold => TotalPaid >= 600m;
     }
 
+    public class TrialBalanceRow
+    {
+        public string AccountNumber { get; init; } = string.Empty;
+        public string AccountName { get; init; } = string.Empty;
+        public decimal Debit { get; init; }
+        public decimal Credit { get; init; }
+    }
+
+    public class GeneralLedgerRow
+    {
+        public string Account { get; init; } = string.Empty;
+        public DateTime? Date { get; init; }
+        public string JournalNumber { get; init; } = string.Empty;
+        public string Description { get; init; } = string.Empty;
+        public decimal? Debit { get; init; }
+        public decimal? Credit { get; init; }
+        public decimal Balance { get; init; }
+    }
+
+    public class AgingRow
+    {
+        public string Name { get; init; } = string.Empty;          // customer or vendor
+        public string DocumentNumber { get; init; } = string.Empty; // invoice or bill number
+        public DateTime Date { get; init; }
+        public DateTime DueDate { get; init; }
+        public decimal Current { get; init; }
+        public decimal Days1To30 { get; init; }
+        public decimal Days31To60 { get; init; }
+        public decimal Days61To90 { get; init; }
+        public decimal Over90 { get; init; }
+        public decimal Balance { get; init; }
+    }
+
+    public class BalanceSheetRow
+    {
+        public string Section { get; init; } = string.Empty;       // Assets / Liabilities / Equity
+        public string AccountName { get; init; } = string.Empty;
+        public decimal Amount { get; init; }
+    }
+
+    public class CashFlowRow
+    {
+        public string Section { get; init; } = string.Empty;       // Operating / Investing / Financing
+        public string Description { get; init; } = string.Empty;
+        public decimal Amount { get; init; }
+    }
+
+    public class CashFlowReport
+    {
+        public List<CashFlowRow> Rows { get; init; } = new();
+        public decimal BeginningCash { get; init; }
+        public decimal NetChange { get; init; }
+        public decimal EndingCash { get; init; }
+    }
+
+    public enum PnLPeriodGranularity
+    {
+        Monthly,
+        Quarterly,
+        YearOverYear
+    }
+
+    public class PnLPeriodRow
+    {
+        public string Section { get; init; } = string.Empty;
+        public string AccountName { get; init; } = string.Empty;
+        public decimal[] Amounts { get; init; } = Array.Empty<decimal>();
+        public decimal Total { get; init; }
+    }
+
+    public class PnLPeriodReport
+    {
+        public List<string> PeriodNames { get; init; } = new();
+        public List<PnLPeriodRow> Rows { get; init; } = new();
+    }
+
     /// <summary>
     /// Report queries: Profit &amp; Loss on either accounting basis,
     /// Sales Tax Liability by jurisdiction, and 1099 vendor payment summary.
@@ -301,6 +377,439 @@ namespace QuickBooksClone.Data.Services
                 })
                 .OrderByDescending(r => r.TotalPaid)
                 .ToList();
+        }
+
+        // ------------------------------------------------------------------
+        // Helpers
+        // ------------------------------------------------------------------
+
+        /// <summary>Balance with the account's normal sign (debit-normal for Assets/Expenses).</summary>
+        private static decimal NormalBalance(Account account, decimal debits, decimal credits)
+            => account.Type is AccountType.Asset or AccountType.Expense
+                ? debits - credits
+                : credits - debits;
+
+        // ------------------------------------------------------------------
+        // Trial Balance
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Trial Balance as of a date: every account's net debit or credit
+        /// balance from posted entries. Total debits always equal total credits.
+        /// </summary>
+        public async Task<List<TrialBalanceRow>> GetTrialBalanceAsync(DateTime asOf)
+        {
+            var cutoff = asOf.Date.AddDays(1);
+
+            var lines = await _context.JournalEntryLines
+                .Include(l => l.Account)
+                .Where(l => l.JournalEntry.IsPosted && l.JournalEntry.EntryDate < cutoff)
+                .ToListAsync();
+
+            return lines
+                .GroupBy(l => l.Account)
+                .Select(g =>
+                {
+                    decimal net = g.Sum(l => l.DebitAmount) - g.Sum(l => l.CreditAmount);
+                    return new TrialBalanceRow
+                    {
+                        AccountNumber = g.Key.AccountNumber,
+                        AccountName = g.Key.Name,
+                        Debit = net > 0 ? net : 0,
+                        Credit = net < 0 ? -net : 0
+                    };
+                })
+                .Where(r => r.Debit >= 0.005m || r.Credit >= 0.005m)
+                .OrderBy(r => r.AccountNumber)
+                .ToList();
+        }
+
+        // ------------------------------------------------------------------
+        // General Ledger
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// General Ledger for a date range: every posted transaction grouped by
+        /// account with an opening balance row and a running balance.
+        /// </summary>
+        public async Task<List<GeneralLedgerRow>> GetGeneralLedgerAsync(DateTime start, DateTime end)
+        {
+            var from = start.Date;
+            var cutoff = end.Date.AddDays(1);
+
+            var lines = await _context.JournalEntryLines
+                .Include(l => l.Account)
+                .Include(l => l.JournalEntry)
+                .Where(l => l.JournalEntry.IsPosted && l.JournalEntry.EntryDate < cutoff)
+                .ToListAsync();
+
+            var rows = new List<GeneralLedgerRow>();
+
+            foreach (var accountGroup in lines.GroupBy(l => l.Account).OrderBy(g => g.Key.AccountNumber))
+            {
+                var account = accountGroup.Key;
+                string display = $"{account.AccountNumber} - {account.Name}";
+
+                var before = accountGroup.Where(l => l.JournalEntry.EntryDate < from).ToList();
+                var inRange = accountGroup
+                    .Where(l => l.JournalEntry.EntryDate >= from)
+                    .OrderBy(l => l.JournalEntry.EntryDate)
+                    .ThenBy(l => l.JournalEntryId)
+                    .ThenBy(l => l.LineNumber)
+                    .ToList();
+
+                decimal opening = NormalBalance(account,
+                    before.Sum(l => l.DebitAmount), before.Sum(l => l.CreditAmount));
+
+                if (inRange.Count == 0 && Math.Abs(opening) < 0.005m)
+                    continue;
+
+                rows.Add(new GeneralLedgerRow
+                {
+                    Account = display,
+                    Description = "Opening balance",
+                    Balance = opening
+                });
+
+                decimal running = opening;
+                foreach (var line in inRange)
+                {
+                    running += NormalBalance(account, line.DebitAmount, line.CreditAmount);
+                    rows.Add(new GeneralLedgerRow
+                    {
+                        Account = display,
+                        Date = line.JournalEntry.EntryDate,
+                        JournalNumber = line.JournalEntry.JournalNumber,
+                        Description = string.IsNullOrWhiteSpace(line.Description)
+                            ? line.JournalEntry.Description
+                            : line.Description,
+                        Debit = line.DebitAmount != 0 ? line.DebitAmount : null,
+                        Credit = line.CreditAmount != 0 ? line.CreditAmount : null,
+                        Balance = running
+                    });
+                }
+            }
+
+            return rows;
+        }
+
+        // ------------------------------------------------------------------
+        // A/R and A/P Aging
+        // ------------------------------------------------------------------
+
+        private static AgingRow BuildAgingRow(string name, string docNumber, DateTime date,
+            DateTime dueDate, decimal balance, DateTime asOf)
+        {
+            int daysPastDue = (asOf.Date - dueDate.Date).Days;
+            return new AgingRow
+            {
+                Name = name,
+                DocumentNumber = docNumber,
+                Date = date,
+                DueDate = dueDate,
+                Current = daysPastDue <= 0 ? balance : 0,
+                Days1To30 = daysPastDue is >= 1 and <= 30 ? balance : 0,
+                Days31To60 = daysPastDue is >= 31 and <= 60 ? balance : 0,
+                Days61To90 = daysPastDue is >= 61 and <= 90 ? balance : 0,
+                Over90 = daysPastDue > 90 ? balance : 0,
+                Balance = balance
+            };
+        }
+
+        /// <summary>A/R Aging: open customer invoices bucketed by days past due.</summary>
+        public async Task<List<AgingRow>> GetARAgingAsync(DateTime asOf)
+        {
+            var invoices = await _context.Invoices
+                .Include(i => i.Customer)
+                .Include(i => i.InvoiceLines)
+                .Where(i => i.Status != InvoiceStatus.Draft
+                         && i.Status != InvoiceStatus.Void
+                         && i.InvoiceDate < asOf.Date.AddDays(1))
+                .ToListAsync();
+
+            return invoices
+                .Where(i => i.Balance > 0.005m)
+                .Select(i => BuildAgingRow(i.Customer.CompanyName, i.InvoiceNumber,
+                    i.InvoiceDate, i.DueDate, i.Balance, asOf))
+                .OrderBy(r => r.Name)
+                .ThenBy(r => r.DueDate)
+                .ToList();
+        }
+
+        /// <summary>A/P Aging: unpaid vendor bills bucketed by days past due.</summary>
+        public async Task<List<AgingRow>> GetAPAgingAsync(DateTime asOf)
+        {
+            var bills = await _context.Bills
+                .Include(b => b.Vendor)
+                .Include(b => b.BillLines)
+                .Where(b => b.Status != BillStatus.Draft
+                         && b.Status != BillStatus.Void
+                         && b.BillDate < asOf.Date.AddDays(1))
+                .ToListAsync();
+
+            return bills
+                .Where(b => b.Balance > 0.005m)
+                .Select(b => BuildAgingRow(b.Vendor.CompanyName, b.BillNumber,
+                    b.BillDate, b.DueDate, b.Balance, asOf))
+                .OrderBy(r => r.Name)
+                .ThenBy(r => r.DueDate)
+                .ToList();
+        }
+
+        // ------------------------------------------------------------------
+        // Balance Sheet (as of a date, from the ledger)
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Balance Sheet as of a date. Includes a synthetic "Net Income" equity
+        /// row for income/expenses not yet closed to Retained Earnings, so
+        /// Assets = Liabilities + Equity always holds.
+        /// </summary>
+        public async Task<List<BalanceSheetRow>> GetBalanceSheetAsync(DateTime asOf)
+        {
+            var cutoff = asOf.Date.AddDays(1);
+
+            var lines = await _context.JournalEntryLines
+                .Include(l => l.Account)
+                .Where(l => l.JournalEntry.IsPosted && l.JournalEntry.EntryDate < cutoff)
+                .ToListAsync();
+
+            var rows = new List<BalanceSheetRow>();
+            decimal netIncome = 0;
+
+            foreach (var group in lines.GroupBy(l => l.Account).OrderBy(g => g.Key.AccountNumber))
+            {
+                var account = group.Key;
+                decimal balance = NormalBalance(account,
+                    group.Sum(l => l.DebitAmount), group.Sum(l => l.CreditAmount));
+
+                if (account.Type is AccountType.Revenue or AccountType.Expense)
+                {
+                    netIncome += account.Type == AccountType.Revenue ? balance : -balance;
+                    continue;
+                }
+
+                if (Math.Abs(balance) < 0.005m) continue;
+
+                rows.Add(new BalanceSheetRow
+                {
+                    Section = account.Type switch
+                    {
+                        AccountType.Asset => "Assets",
+                        AccountType.Liability => "Liabilities",
+                        _ => "Equity"
+                    },
+                    AccountName = $"{account.AccountNumber} - {account.Name}",
+                    Amount = balance
+                });
+            }
+
+            if (Math.Abs(netIncome) >= 0.005m)
+            {
+                rows.Add(new BalanceSheetRow
+                {
+                    Section = "Equity",
+                    AccountName = "Net Income (not yet closed)",
+                    Amount = netIncome
+                });
+            }
+
+            return rows
+                .OrderBy(r => r.Section == "Assets" ? 0 : r.Section == "Liabilities" ? 1 : 2)
+                .ThenBy(r => r.AccountName)
+                .ToList();
+        }
+
+        // ------------------------------------------------------------------
+        // Profit & Loss by period
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// P&amp;L broken into period columns (accrual basis):
+        /// Monthly (Jan-Dec of the year), Quarterly (Q1-Q4), or
+        /// Year-over-Year (this year vs last year with the change).
+        /// Ends with TOTAL REVENUE / TOTAL EXPENSES / NET INCOME summary rows.
+        /// </summary>
+        public async Task<PnLPeriodReport> GetPnLByPeriodAsync(int year, PnLPeriodGranularity granularity)
+        {
+            var (periodNames, periodCount, rangeStart, rangeEnd) = granularity switch
+            {
+                PnLPeriodGranularity.Monthly => (
+                    Enumerable.Range(1, 12)
+                        .Select(m => new DateTime(year, m, 1).ToString("MMM"))
+                        .ToList(),
+                    12, new DateTime(year, 1, 1), new DateTime(year + 1, 1, 1)),
+                PnLPeriodGranularity.Quarterly => (
+                    new List<string> { "Q1", "Q2", "Q3", "Q4" },
+                    4, new DateTime(year, 1, 1), new DateTime(year + 1, 1, 1)),
+                _ => (
+                    new List<string> { year.ToString(), (year - 1).ToString(), "Change" },
+                    3, new DateTime(year - 1, 1, 1), new DateTime(year + 1, 1, 1))
+            };
+
+            var lines = await _context.JournalEntryLines
+                .Include(l => l.Account)
+                .Include(l => l.JournalEntry)
+                .Where(l => l.JournalEntry.IsPosted
+                         && l.JournalEntry.SourceType != JournalSourceType.Closing
+                         && l.JournalEntry.EntryDate >= rangeStart
+                         && l.JournalEntry.EntryDate < rangeEnd)
+                .ToListAsync();
+
+            int PeriodIndex(DateTime date) => granularity switch
+            {
+                PnLPeriodGranularity.Monthly => date.Month - 1,
+                PnLPeriodGranularity.Quarterly => (date.Month - 1) / 3,
+                _ => date.Year == year ? 0 : 1
+            };
+
+            var rows = new List<PnLPeriodRow>();
+            var summaryByPeriod = new decimal[2][]; // [0]=revenue, [1]=expenses
+            summaryByPeriod[0] = new decimal[periodCount];
+            summaryByPeriod[1] = new decimal[periodCount];
+
+            foreach (var group in lines
+                         .Where(l => l.Account.Type is AccountType.Revenue or AccountType.Expense)
+                         .GroupBy(l => l.Account)
+                         .OrderBy(g => g.Key.Type == AccountType.Revenue ? 0 : 1)
+                         .ThenBy(g => g.Key.AccountNumber))
+            {
+                var account = group.Key;
+                bool isRevenue = account.Type == AccountType.Revenue;
+                var amounts = new decimal[periodCount];
+
+                foreach (var line in group)
+                {
+                    int index = PeriodIndex(line.JournalEntry.EntryDate);
+                    decimal amount = isRevenue
+                        ? line.CreditAmount - line.DebitAmount
+                        : line.DebitAmount - line.CreditAmount;
+                    amounts[index] += amount;
+                    summaryByPeriod[isRevenue ? 0 : 1][index] += amount;
+                }
+
+                if (granularity == PnLPeriodGranularity.YearOverYear)
+                    amounts[2] = amounts[0] - amounts[1];
+
+                decimal total = granularity == PnLPeriodGranularity.YearOverYear
+                    ? amounts[0]
+                    : amounts.Sum();
+
+                if (amounts.All(a => a == 0)) continue;
+
+                rows.Add(new PnLPeriodRow
+                {
+                    Section = isRevenue ? "Revenue" : "Expenses",
+                    AccountName = $"{account.AccountNumber} - {account.Name}",
+                    Amounts = amounts,
+                    Total = total
+                });
+            }
+
+            // Summary rows
+            PnLPeriodRow BuildSummary(string name, Func<int, decimal> perPeriod)
+            {
+                var amounts = Enumerable.Range(0, periodCount).Select(perPeriod).ToArray();
+                if (granularity == PnLPeriodGranularity.YearOverYear)
+                    amounts[2] = amounts[0] - amounts[1];
+                return new PnLPeriodRow
+                {
+                    Section = "Summary",
+                    AccountName = name,
+                    Amounts = amounts,
+                    Total = granularity == PnLPeriodGranularity.YearOverYear ? amounts[0] : amounts.Sum()
+                };
+            }
+
+            rows.Add(BuildSummary("TOTAL REVENUE", i => summaryByPeriod[0][i]));
+            rows.Add(BuildSummary("TOTAL EXPENSES", i => summaryByPeriod[1][i]));
+            rows.Add(BuildSummary("NET INCOME", i => summaryByPeriod[0][i] - summaryByPeriod[1][i]));
+
+            return new PnLPeriodReport { PeriodNames = periodNames, Rows = rows };
+        }
+
+        // ------------------------------------------------------------------
+        // Statement of Cash Flows
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Statement of Cash Flows for a date range (simplified direct method).
+        /// Analyzes posted entries touching cash-equivalent accounts and
+        /// classifies them as Operating, Investing (fixed/other asset
+        /// counterparts), or Financing (long-term debt / equity counterparts).
+        /// </summary>
+        public async Task<CashFlowReport> GetCashFlowAsync(DateTime start, DateTime end)
+        {
+            var from = start.Date;
+            var cutoff = end.Date.AddDays(1);
+
+            var entries = await _context.JournalEntries
+                .Include(e => e.JournalEntryLines).ThenInclude(l => l.Account)
+                .Where(e => e.IsPosted && e.EntryDate < cutoff)
+                .ToListAsync();
+
+            decimal CashDelta(JournalEntry e) => e.JournalEntryLines
+                .Where(l => l.Account.IsCashEquivalent)
+                .Sum(l => l.DebitAmount - l.CreditAmount);
+
+            decimal beginning = entries
+                .Where(e => e.EntryDate < from)
+                .Sum(CashDelta);
+
+            var buckets = new Dictionary<(string Section, string Label), decimal>();
+
+            foreach (var entry in entries.Where(e => e.EntryDate >= from))
+            {
+                decimal delta = CashDelta(entry);
+                if (Math.Abs(delta) < 0.005m) continue;
+
+                var counterparts = entry.JournalEntryLines
+                    .Where(l => !l.Account.IsCashEquivalent)
+                    .ToList();
+
+                string section;
+                if (counterparts.Any(l => l.Account.Category is AccountCategory.FixedAsset or AccountCategory.OtherAsset))
+                    section = "Investing";
+                else if (counterparts.Any(l => l.Account.Category == AccountCategory.LongTermLiability
+                                            || l.Account.Type == AccountType.Equity))
+                    section = "Financing";
+                else
+                    section = "Operating";
+
+                string label = entry.SourceType switch
+                {
+                    JournalSourceType.CustomerPayment => "Cash received from customers",
+                    JournalSourceType.VendorPayment => "Cash paid to vendors",
+                    JournalSourceType.Reversal => "Voided transactions",
+                    _ => counterparts
+                             .OrderByDescending(l => Math.Abs(l.DebitAmount - l.CreditAmount))
+                             .FirstOrDefault()?.Account.Name
+                         ?? entry.Description
+                };
+
+                buckets[(section, label)] = buckets.GetValueOrDefault((section, label)) + delta;
+            }
+
+            var rows = buckets
+                .Select(kv => new CashFlowRow
+                {
+                    Section = kv.Key.Section,
+                    Description = kv.Key.Label,
+                    Amount = kv.Value
+                })
+                .OrderBy(r => r.Section == "Operating" ? 0 : r.Section == "Investing" ? 1 : 2)
+                .ThenByDescending(r => Math.Abs(r.Amount))
+                .ToList();
+
+            decimal netChange = rows.Sum(r => r.Amount);
+
+            return new CashFlowReport
+            {
+                Rows = rows,
+                BeginningCash = beginning,
+                NetChange = netChange,
+                EndingCash = beginning + netChange
+            };
         }
     }
 }

@@ -12,7 +12,16 @@ A comprehensive desktop accounting management application similar to QuickBooks,
 - **Bill Management** - Full bill editor with line items, expense account selection, draft/post workflow
 - **Chart of Accounts** - Complete accounting system with Assets, Liabilities, Equity, Revenue, and Expenses
 - **Journal Entries** - Manual double-entry bookkeeping with debit/credit editor and balance validation
-- **Financial Reports** - Balance Sheet, Profit & Loss Statement, and more
+- **Financial Reports** - Full CPA-ready report suite, all date-range filtered and exportable:
+  - Profit & Loss (cash or accrual basis)
+  - P&L by Period (monthly / quarterly / this-year-vs-last-year columns)
+  - Balance Sheet (as of any date, with unclosed net income keeping it balanced)
+  - Statement of Cash Flows (Operating / Investing / Financing)
+  - Trial Balance (as of any date, debits = credits)
+  - General Ledger (every transaction by account with running balances)
+  - A/R Aging and A/P Aging (Current / 1-30 / 31-60 / 61-90 / 90+ buckets)
+  - Sales Tax Liability by jurisdiction and 1099 Summary
+- **Export** - Every report exports to CSV (opens in Excel) or prints; choose the "Microsoft Print to PDF" printer to save a PDF
 
 ### Double-Entry Accounting Engine
 Every transaction automatically posts to the general ledger:

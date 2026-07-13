@@ -278,7 +278,7 @@ namespace QuickBooksClone.Data
             // Seed default Chart of Accounts
             modelBuilder.Entity<Account>().HasData(
                 // Assets
-                new Account { Id = 1, AccountNumber = "1000", Name = "Cash", Type = AccountType.Asset, Category = AccountCategory.CurrentAsset, Balance = 0 },
+                new Account { Id = 1, AccountNumber = "1000", Name = "Cash", Type = AccountType.Asset, Category = AccountCategory.CurrentAsset, Balance = 0, IsCashEquivalent = true },
                 new Account { Id = 2, AccountNumber = "1200", Name = "Accounts Receivable", Type = AccountType.Asset, Category = AccountCategory.CurrentAsset, Balance = 0 },
                 new Account { Id = 3, AccountNumber = "1500", Name = "Inventory", Type = AccountType.Asset, Category = AccountCategory.CurrentAsset, Balance = 0 },
                 new Account { Id = 4, AccountNumber = "1700", Name = "Equipment", Type = AccountType.Asset, Category = AccountCategory.FixedAsset, Balance = 0 },

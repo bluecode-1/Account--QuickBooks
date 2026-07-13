@@ -16,33 +16,49 @@
                 <StackPanel Orientation="Horizontal">
                     <StackPanel Margin="0,0,15,0">
                         <TextBlock Text="From" Margin="0,0,0,3"/>
-                        <DatePicker SelectedDate="{Binding StartDate}" Width="130"/>
+                        <DatePicker SelectedDate="{Binding StartDate}" Width="120"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,15,0">
                         <TextBlock Text="To" Margin="0,0,0,3"/>
-                        <DatePicker SelectedDate="{Binding EndDate}" Width="130"/>
+                        <DatePicker SelectedDate="{Binding EndDate}" Width="120"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,15,0">
-                        <TextBlock Text="Accounting Basis (P&amp;L)" Margin="0,0,0,3"/>
+                        <TextBlock Text="P&amp;L Basis" Margin="0,0,0,3"/>
                         <ComboBox ItemsSource="{Binding BasisOptions}"
                                   SelectedItem="{Binding SelectedBasis}"
+                                  Width="100"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,15,0">
+                        <TextBlock Text="Period Columns" Margin="0,0,0,3"/>
+                        <ComboBox ItemsSource="{Binding GranularityOptions}"
+                                  SelectedItem="{Binding SelectedGranularity}"
                                   Width="120"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,15,0">
                         <TextBlock Text="1099 Year" Margin="0,0,0,3"/>
-                        <TextBox Text="{Binding Ten99Year}" Width="80"/>
+                        <TextBox Text="{Binding Ten99Year}" Width="70"/>
                     </StackPanel>
                     <Button Content="Run Reports" Command="{Binding RunReportsCommand}"
                             Style="{StaticResource PrimaryButtonStyle}"
-                            VerticalAlignment="Bottom" Height="28" Width="120"/>
+                            VerticalAlignment="Bottom" Height="28" Width="110" Margin="0,0,15,0"/>
+                    <Button Content="Export CSV" Command="{Binding ExportCsvCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            VerticalAlignment="Bottom" Height="28" Width="100" Margin="0,0,5,0"/>
+                    <Button Content="Print / PDF" Command="{Binding PrintCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            VerticalAlignment="Bottom" Height="28" Width="100"/>
                 </StackPanel>
-                <TextBlock Text="{Binding FiscalYearNote}" FontSize="11" Foreground="#7F8C8D" Margin="0,8,0,0"/>
+                <TextBlock FontSize="11" Foreground="#7F8C8D" Margin="0,8,0,0">
+                    <Run Text="{Binding FiscalYearNote}"/>
+                    <Run Text="  |  Export CSV opens in Excel. Print / PDF: choose the 'Microsoft Print to PDF' printer to save a PDF."/>
+                </TextBlock>
             </StackPanel>
         </Border>
 
-        <TabControl Grid.Row="2" Background="White" BorderBrush="#BDC3C7">
+        <TabControl Grid.Row="2" Background="White" BorderBrush="#BDC3C7"
+                    SelectedIndex="{Binding SelectedTabIndex}">
 
-            <!-- Profit & Loss -->
+            <!-- 0: Profit & Loss -->
             <TabItem Header="Profit &amp; Loss">
                 <Grid Margin="10">
                     <Grid.RowDefinitions>
@@ -51,12 +67,8 @@
                     </Grid.RowDefinitions>
 
                     <DataGrid Grid.Row="0" ItemsSource="{Binding PnLRows}"
-                              AutoGenerateColumns="False"
-                              CanUserAddRows="False"
-                              IsReadOnly="True"
-                              HeadersVisibility="Column"
-                              GridLinesVisibility="Horizontal"
-                              BorderThickness="0">
+                              AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderThickness="0">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Section" Binding="{Binding Section}" Width="120"/>
                             <DataGridTextColumn Header="Account" Binding="{Binding AccountName}" Width="*"/>
@@ -77,36 +89,206 @@
                 </Grid>
             </TabItem>
 
-            <!-- Balance Sheet -->
-            <TabItem Header="Balance Sheet">
+            <!-- 1: P&L by Period -->
+            <TabItem Header="P&amp;L by Period">
                 <Grid Margin="10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Text="As of today, accrual basis (from the general ledger)"
-                               FontSize="11" Foreground="#7F8C8D" Margin="0,0,0,8"/>
+                    <TextBlock Grid.Row="0"
+                               Text="Accrual basis, for the 'To' date's year. Choose Monthly, Quarterly, or YearOverYear (this year vs last year) in 'Period Columns' above, then Run Reports."
+                               FontSize="11" Foreground="#7F8C8D" Margin="0,0,0,8" TextWrapping="Wrap"/>
 
-                    <DataGrid Grid.Row="1" ItemsSource="{Binding BalanceSheet}"
-                              AutoGenerateColumns="False"
-                              CanUserAddRows="False"
-                              IsReadOnly="True"
-                              HeadersVisibility="Column"
-                              GridLinesVisibility="Horizontal"
-                              BorderThickness="0">
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding PnLPeriodView}"
+                              AutoGenerateColumns="True"
+                              AutoGeneratingColumn="PeriodGrid_AutoGeneratingColumn"
+                              CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderThickness="0"/>
+                </Grid>
+            </TabItem>
+
+            <!-- 2: Balance Sheet -->
+            <TabItem Header="Balance Sheet">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="As of the 'To' date, computed from the general ledger. 'Net Income (not yet closed)' keeps the sheet balanced before period close."
+                               FontSize="11" Foreground="#7F8C8D" Margin="0,0,0,8" TextWrapping="Wrap"/>
+
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding BalanceSheetRows}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderThickness="0">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Section" Binding="{Binding Section}" Width="120"/>
+                            <DataGridTextColumn Header="Account" Binding="{Binding AccountName}" Width="*"/>
+                            <DataGridTextColumn Header="Balance" Binding="{Binding Amount, StringFormat=C}" Width="150"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <Border Grid.Row="2" BorderBrush="#BDC3C7" BorderThickness="0,1,0,0" Padding="0,10,10,0" Margin="0,10,0,0">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <TextBlock Text="Total Assets: " FontSize="14" FontWeight="Bold"/>
+                            <TextBlock Text="{Binding TotalAssets, StringFormat=C}" FontSize="14" FontWeight="Bold" Foreground="#27AE60" Margin="0,0,25,0"/>
+                            <TextBlock Text="Total Liabilities + Equity: " FontSize="14" FontWeight="Bold"/>
+                            <TextBlock Text="{Binding TotalLiabilitiesAndEquity, StringFormat=C}" FontSize="14" FontWeight="Bold" Foreground="#3498DB"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- 3: Cash Flows -->
+            <TabItem Header="Cash Flows">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0"
+                               Text="Cash activity classified as Operating, Investing (fixed/other asset counterparts), or Financing (long-term debt and equity). Mark bank accounts as 'Cash' in the Chart of Accounts to include them."
+                               FontSize="11" Foreground="#7F8C8D" Margin="0,0,0,8" TextWrapping="Wrap"/>
+
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding CashFlowRows}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderThickness="0">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Section" Binding="{Binding Section}" Width="120"/>
+                            <DataGridTextColumn Header="Activity" Binding="{Binding Description}" Width="*"/>
+                            <DataGridTextColumn Header="Amount" Binding="{Binding Amount, StringFormat=C}" Width="150"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <Border Grid.Row="2" BorderBrush="#BDC3C7" BorderThickness="0,1,0,0" Padding="0,10,10,0" Margin="0,10,0,0">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <TextBlock Text="Beginning Cash: " FontSize="14"/>
+                            <TextBlock Text="{Binding BeginningCash, StringFormat=C}" FontSize="14" FontWeight="Bold" Margin="0,0,25,0"/>
+                            <TextBlock Text="Net Change: " FontSize="14"/>
+                            <TextBlock Text="{Binding NetCashChange, StringFormat=C}" FontSize="14" FontWeight="Bold" Foreground="#3498DB" Margin="0,0,25,0"/>
+                            <TextBlock Text="Ending Cash: " FontSize="16" FontWeight="Bold"/>
+                            <TextBlock Text="{Binding EndingCash, StringFormat=C}" FontSize="16" FontWeight="Bold" Foreground="#27AE60"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- 4: Trial Balance -->
+            <TabItem Header="Trial Balance">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <DataGrid Grid.Row="0" ItemsSource="{Binding TrialBalanceRows}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderThickness="0">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Account #" Binding="{Binding AccountNumber}" Width="100"/>
-                            <DataGridTextColumn Header="Account" Binding="{Binding Name}" Width="*"/>
-                            <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="120"/>
-                            <DataGridTextColumn Header="Balance" Binding="{Binding Balance, StringFormat=C}" Width="150"/>
+                            <DataGridTextColumn Header="Account" Binding="{Binding AccountName}" Width="*"/>
+                            <DataGridTextColumn Header="Debit" Binding="{Binding Debit, StringFormat=C}" Width="150"/>
+                            <DataGridTextColumn Header="Credit" Binding="{Binding Credit, StringFormat=C}" Width="150"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <Border Grid.Row="1" BorderBrush="#BDC3C7" BorderThickness="0,1,0,0" Padding="0,10,10,0" Margin="0,10,0,0">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <TextBlock Text="Total Debits: " FontSize="14" FontWeight="Bold"/>
+                            <TextBlock Text="{Binding TrialBalanceDebits, StringFormat=C}" FontSize="14" FontWeight="Bold" Margin="0,0,25,0"/>
+                            <TextBlock Text="Total Credits: " FontSize="14" FontWeight="Bold"/>
+                            <TextBlock Text="{Binding TrialBalanceCredits, StringFormat=C}" FontSize="14" FontWeight="Bold"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- 5: General Ledger -->
+            <TabItem Header="General Ledger">
+                <Grid Margin="10">
+                    <DataGrid ItemsSource="{Binding GeneralLedgerRows}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderThickness="0">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Account" Binding="{Binding Account}" Width="200"/>
+                            <DataGridTextColumn Header="Date" Binding="{Binding Date, StringFormat=d}" Width="90"/>
+                            <DataGridTextColumn Header="Journal #" Binding="{Binding JournalNumber}" Width="90"/>
+                            <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*"/>
+                            <DataGridTextColumn Header="Debit" Binding="{Binding Debit, StringFormat=C}" Width="110"/>
+                            <DataGridTextColumn Header="Credit" Binding="{Binding Credit, StringFormat=C}" Width="110"/>
+                            <DataGridTextColumn Header="Balance" Binding="{Binding Balance, StringFormat=C}" Width="120"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
             </TabItem>
 
-            <!-- Sales Tax Liability -->
-            <TabItem Header="Sales Tax Liability">
+            <!-- 6: A/R Aging -->
+            <TabItem Header="A/R Aging">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="Open customer invoices by days past due, as of the 'To' date."
+                               FontSize="11" Foreground="#7F8C8D" Margin="0,0,0,8"/>
+
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding ARAgingRows}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderThickness="0">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Customer" Binding="{Binding Name}" Width="*"/>
+                            <DataGridTextColumn Header="Invoice #" Binding="{Binding DocumentNumber}" Width="100"/>
+                            <DataGridTextColumn Header="Date" Binding="{Binding Date, StringFormat=d}" Width="90"/>
+                            <DataGridTextColumn Header="Due" Binding="{Binding DueDate, StringFormat=d}" Width="90"/>
+                            <DataGridTextColumn Header="Current" Binding="{Binding Current, StringFormat=C}" Width="100"/>
+                            <DataGridTextColumn Header="1-30" Binding="{Binding Days1To30, StringFormat=C}" Width="100"/>
+                            <DataGridTextColumn Header="31-60" Binding="{Binding Days31To60, StringFormat=C}" Width="100"/>
+                            <DataGridTextColumn Header="61-90" Binding="{Binding Days61To90, StringFormat=C}" Width="100"/>
+                            <DataGridTextColumn Header="Over 90" Binding="{Binding Over90, StringFormat=C}" Width="100"/>
+                            <DataGridTextColumn Header="Balance" Binding="{Binding Balance, StringFormat=C}" Width="110"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- 7: A/P Aging -->
+            <TabItem Header="A/P Aging">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="Unpaid vendor bills by days past due, as of the 'To' date."
+                               FontSize="11" Foreground="#7F8C8D" Margin="0,0,0,8"/>
+
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding APAgingRows}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderThickness="0">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Vendor" Binding="{Binding Name}" Width="*"/>
+                            <DataGridTextColumn Header="Bill #" Binding="{Binding DocumentNumber}" Width="100"/>
+                            <DataGridTextColumn Header="Date" Binding="{Binding Date, StringFormat=d}" Width="90"/>
+                            <DataGridTextColumn Header="Due" Binding="{Binding DueDate, StringFormat=d}" Width="90"/>
+                            <DataGridTextColumn Header="Current" Binding="{Binding Current, StringFormat=C}" Width="100"/>
+                            <DataGridTextColumn Header="1-30" Binding="{Binding Days1To30, StringFormat=C}" Width="100"/>
+                            <DataGridTextColumn Header="31-60" Binding="{Binding Days31To60, StringFormat=C}" Width="100"/>
+                            <DataGridTextColumn Header="61-90" Binding="{Binding Days61To90, StringFormat=C}" Width="100"/>
+                            <DataGridTextColumn Header="Over 90" Binding="{Binding Over90, StringFormat=C}" Width="100"/>
+                            <DataGridTextColumn Header="Balance" Binding="{Binding Balance, StringFormat=C}" Width="110"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- 8: Sales Tax Liability -->
+            <TabItem Header="Sales Tax">
                 <Grid Margin="10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -118,12 +300,8 @@
                                FontSize="11" Foreground="#7F8C8D" Margin="0,0,0,8" TextWrapping="Wrap"/>
 
                     <DataGrid Grid.Row="1" ItemsSource="{Binding SalesTaxRows}"
-                              AutoGenerateColumns="False"
-                              CanUserAddRows="False"
-                              IsReadOnly="True"
-                              HeadersVisibility="Column"
-                              GridLinesVisibility="Horizontal"
-                              BorderThickness="0">
+                              AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderThickness="0">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Tax" Binding="{Binding TaxRateName}" Width="*"/>
                             <DataGridTextColumn Header="Jurisdiction" Binding="{Binding Jurisdiction}" Width="110"/>
@@ -136,7 +314,7 @@
                 </Grid>
             </TabItem>
 
-            <!-- 1099 Summary -->
+            <!-- 9: 1099 Summary -->
             <TabItem Header="1099 Summary">
                 <Grid Margin="10">
                     <Grid.RowDefinitions>
@@ -149,12 +327,8 @@
                                FontSize="11" Foreground="#7F8C8D" Margin="0,0,0,8" TextWrapping="Wrap"/>
 
                     <DataGrid Grid.Row="1" ItemsSource="{Binding Ten99Rows}"
-                              AutoGenerateColumns="False"
-                              CanUserAddRows="False"
-                              IsReadOnly="True"
-                              HeadersVisibility="Column"
-                              GridLinesVisibility="Horizontal"
-                              BorderThickness="0">
+                              AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderThickness="0">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Vendor" Binding="{Binding VendorName}" Width="*"/>
                             <DataGridTextColumn Header="Tax ID" Binding="{Binding TaxId}" Width="120"/>

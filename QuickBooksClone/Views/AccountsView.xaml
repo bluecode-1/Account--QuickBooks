@@ -15,6 +15,8 @@
                     Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
             <Button Content="Delete" Command="{Binding DeleteAccountCommand}"
                     Style="{StaticResource DangerButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Save Changes" Command="{Binding SaveCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
             <Button Content="Recalculate Balances" Command="{Binding RecalculateCommand}"
                     Style="{StaticResource PrimaryButtonStyle}"/>
         </StackPanel>
@@ -31,6 +33,7 @@
                 <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="120"/>
                 <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="150"/>
                 <DataGridTextColumn Header="Balance" Binding="{Binding Balance, StringFormat=C}" IsReadOnly="True" Width="150"/>
+                <DataGridCheckBoxColumn Header="Cash" Binding="{Binding IsCashEquivalent}" Width="55"/>
                 <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="60"/>
             </DataGrid.Columns>
         </DataGrid>

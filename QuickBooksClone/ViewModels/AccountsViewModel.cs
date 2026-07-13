@@ -25,6 +25,7 @@ namespace QuickBooksClone.ViewModels
             AddAccountCommand = new RelayCommand(_ => AddAccount());
             DeleteAccountCommand = new RelayCommand(async _ => await DeleteAccountAsync(), _ => SelectedAccount != null);
             RecalculateCommand = new RelayCommand(async _ => await RecalculateAsync());
+            SaveCommand = new RelayCommand(async _ => await SaveAsync());
             _ = LoadAccountsAsync();
         }
 
@@ -43,6 +44,7 @@ namespace QuickBooksClone.ViewModels
         public ICommand AddAccountCommand { get; }
         public ICommand DeleteAccountCommand { get; }
         public ICommand RecalculateCommand { get; }
+        public ICommand SaveCommand { get; }
 
         private async Task LoadAccountsAsync()
         {
@@ -96,6 +98,18 @@ namespace QuickBooksClone.ViewModels
             _context.Accounts.Remove(SelectedAccount);
             await _context.SaveChangesAsync();
             Accounts.Remove(SelectedAccount);
+        }
+
+        private async Task SaveAsync()
+        {
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "Save Failed", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private async Task RecalculateAsync()

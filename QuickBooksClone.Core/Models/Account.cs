@@ -16,6 +16,12 @@ namespace QuickBooksClone.Core.Models
         public AccountCategory Category { get; set; }
         public decimal Balance { get; set; }
         public bool IsActive { get; set; } = true;
+
+        /// <summary>
+        /// True for cash and cash-equivalent accounts (checking, savings, petty cash).
+        /// Used by the Statement of Cash Flows to classify activity.
+        /// </summary>
+        public bool IsCashEquivalent { get; set; }
         public DateTime CreatedDate { get; set; } = DateTime.Now;
         public DateTime? ModifiedDate { get; set; }
 
