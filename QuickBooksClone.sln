@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuickBooksClone.Data", "Qui
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuickBooksClone.Licensing", "QuickBooksClone.Licensing\QuickBooksClone.Licensing.csproj", "{BEAF4F6F-8F7D-4F5F-AF6E-4D5F6A7B8C9D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LicenseGeneratorApp", "LicenseGeneratorApp\LicenseGeneratorApp.csproj", "{CFB05F7F-9F8E-4F6F-BF7F-5E6F7A8B9C0D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -33,5 +35,9 @@ Global
 		{BEAF4F6F-8F7D-4F5F-AF6E-4D5F6A7B8C9D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{BEAF4F6F-8F7D-4F5F-AF6E-4D5F6A7B8C9D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{BEAF4F6F-8F7D-4F5F-AF6E-4D5F6A7B8C9D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CFB05F7F-9F8E-4F6F-BF7F-5E6F7A8B9C0D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CFB05F7F-9F8E-4F6F-BF7F-5E6F7A8B9C0D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CFB05F7F-9F8E-4F6F-BF7F-5E6F7A8B9C0D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CFB05F7F-9F8E-4F6F-BF7F-5E6F7A8B9C0D}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
