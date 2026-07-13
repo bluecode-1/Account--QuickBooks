@@ -31,7 +31,7 @@
                 <Border Background="White" Padding="20"
                         BorderBrush="#BDC3C7" BorderThickness="1">
                     <StackPanel>
-                        <TextBlock Text="Profit & Loss Statement" FontSize="24" FontWeight="Bold" Margin="0,0,0,15"/>
+                        <TextBlock Text="Profit &amp; Loss Statement" FontSize="24" FontWeight="Bold" Margin="0,0,0,15"/>
 
                         <DataGrid ItemsSource="{Binding ProfitAndLoss}"
                                   AutoGenerateColumns="False"
