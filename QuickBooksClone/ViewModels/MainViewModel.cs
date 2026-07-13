@@ -1,5 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using QuickBooksClone.Data;
+using QuickBooksClone.Data.Services;
+using QuickBooksClone.Views;
 using System;
+using System.Windows;
 using System.Windows.Input;
 
 namespace QuickBooksClone.ViewModels
@@ -24,7 +28,9 @@ namespace QuickBooksClone.ViewModels
             NavigateToBillsCommand = new RelayCommand(_ => NavigateTo<BillsViewModel>());
             NavigateToAccountsCommand = new RelayCommand(_ => NavigateTo<AccountsViewModel>());
             NavigateToJournalEntriesCommand = new RelayCommand(_ => NavigateTo<JournalEntriesViewModel>());
+            NavigateToTaxRatesCommand = new RelayCommand(_ => NavigateTo<TaxRatesViewModel>());
             NavigateToReportsCommand = new RelayCommand(_ => NavigateTo<ReportsViewModel>());
+            OpenCompanySettingsCommand = new RelayCommand(_ => OpenCompanySettings());
         }
 
         public ViewModelBase CurrentViewModel
@@ -40,11 +46,24 @@ namespace QuickBooksClone.ViewModels
         public ICommand NavigateToBillsCommand { get; }
         public ICommand NavigateToAccountsCommand { get; }
         public ICommand NavigateToJournalEntriesCommand { get; }
+        public ICommand NavigateToTaxRatesCommand { get; }
         public ICommand NavigateToReportsCommand { get; }
+        public ICommand OpenCompanySettingsCommand { get; }
 
         private void NavigateTo<TViewModel>() where TViewModel : ViewModelBase
         {
             CurrentViewModel = _serviceProvider.GetRequiredService<TViewModel>();
+        }
+
+        private void OpenCompanySettings()
+        {
+            var window = new CompanySettingsWindow(
+                _serviceProvider.GetRequiredService<AccountingDbContext>(),
+                _serviceProvider.GetRequiredService<PostingService>())
+            {
+                Owner = Application.Current.MainWindow
+            };
+            window.ShowDialog();
         }
     }
 }

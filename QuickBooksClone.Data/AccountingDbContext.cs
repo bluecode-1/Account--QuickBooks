@@ -22,6 +22,9 @@ namespace QuickBooksClone.Data
         public DbSet<JournalEntry> JournalEntries { get; set; } = null!;
         public DbSet<JournalEntryLine> JournalEntryLines { get; set; } = null!;
         public DbSet<CompanySettings> CompanySettings { get; set; } = null!;
+        public DbSet<TaxRate> TaxRates { get; set; } = null!;
+        public DbSet<TaxGroup> TaxGroups { get; set; } = null!;
+        public DbSet<TaxGroupComponent> TaxGroupComponents { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -83,6 +86,11 @@ namespace QuickBooksClone.Data
                     .WithMany(e => e.Invoices)
                     .HasForeignKey(e => e.CustomerId)
                     .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.TaxGroup)
+                    .WithMany()
+                    .HasForeignKey(e => e.TaxGroupId)
+                    .OnDelete(DeleteBehavior.SetNull);
 
                 entity.HasIndex(e => e.InvoiceNumber).IsUnique();
             });
@@ -193,6 +201,43 @@ namespace QuickBooksClone.Data
             {
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.CompanyName).HasMaxLength(200);
+                entity.Property(e => e.EIN).HasMaxLength(20);
+            });
+
+            // Configure TaxRate
+            modelBuilder.Entity<TaxRate>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.Rate).HasPrecision(7, 4);
+
+                entity.HasOne(e => e.AgencyVendor)
+                    .WithMany()
+                    .HasForeignKey(e => e.AgencyVendorId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // Configure TaxGroup
+            modelBuilder.Entity<TaxGroup>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            });
+
+            // Configure TaxGroupComponent
+            modelBuilder.Entity<TaxGroupComponent>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+
+                entity.HasOne(e => e.TaxGroup)
+                    .WithMany(e => e.Components)
+                    .HasForeignKey(e => e.TaxGroupId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.TaxRate)
+                    .WithMany()
+                    .HasForeignKey(e => e.TaxRateId)
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
             // Configure JournalEntry

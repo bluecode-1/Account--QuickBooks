@@ -23,6 +23,7 @@ namespace QuickBooksClone.Views
             private decimal _quantity = 1;
             private decimal _unitPrice;
             private int? _accountId;
+            private bool _isTaxable = true;
 
             public string Description
             {
@@ -48,6 +49,12 @@ namespace QuickBooksClone.Views
                 set { _accountId = value; Notify(nameof(AccountId)); }
             }
 
+            public bool IsTaxable
+            {
+                get => _isTaxable;
+                set { _isTaxable = value; Notify(nameof(IsTaxable)); }
+            }
+
             public decimal Total => Quantity * UnitPrice;
 
             public event PropertyChangedEventHandler? PropertyChanged;
@@ -58,6 +65,7 @@ namespace QuickBooksClone.Views
         private readonly PostingService _postingService;
         private readonly Invoice? _existing;
         private readonly ObservableCollection<LineRow> _lines = new();
+        private readonly TaxGroup _noTax = new() { Id = 0, Name = "No Tax" };
 
         public InvoiceEditorWindow(AccountingDbContext context, PostingService postingService, Invoice? existing = null)
         {
@@ -86,6 +94,15 @@ namespace QuickBooksClone.Views
                 .ToListAsync();
             LineAccountColumn.ItemsSource = incomeAccounts;
 
+            var taxGroups = await _context.TaxGroups
+                .Include(g => g.Components).ThenInclude(c => c.TaxRate)
+                .Where(g => g.IsActive)
+                .OrderBy(g => g.Name)
+                .ToListAsync();
+            taxGroups.Insert(0, _noTax);
+            TaxGroupCombo.ItemsSource = taxGroups;
+            TaxGroupCombo.SelectedItem = _noTax;
+
             if (_existing != null)
             {
                 TitleText.Text = $"Edit Invoice {_existing.InvoiceNumber}";
@@ -93,8 +110,13 @@ namespace QuickBooksClone.Views
                 InvoiceNumberBox.Text = _existing.InvoiceNumber;
                 InvoiceDatePicker.SelectedDate = _existing.InvoiceDate;
                 DueDatePicker.SelectedDate = _existing.DueDate;
-                TaxRateBox.Text = _existing.TaxRate.ToString("0.##");
                 NotesBox.Text = _existing.Notes;
+
+                if (_existing.TaxGroupId.HasValue)
+                {
+                    var match = taxGroups.FirstOrDefault(g => g.Id == _existing.TaxGroupId.Value);
+                    if (match != null) TaxGroupCombo.SelectedItem = match;
+                }
 
                 foreach (var line in _existing.InvoiceLines.OrderBy(l => l.LineNumber))
                 {
@@ -103,7 +125,8 @@ namespace QuickBooksClone.Views
                         Description = line.Description,
                         Quantity = line.Quantity,
                         UnitPrice = line.UnitPrice,
-                        AccountId = line.AccountId
+                        AccountId = line.AccountId,
+                        IsTaxable = line.IsTaxable
                     };
                     row.PropertyChanged += (_, _) => UpdateTotals();
                     _lines.Add(row);
@@ -141,15 +164,21 @@ namespace QuickBooksClone.Views
             Dispatcher.BeginInvoke(new Action(UpdateTotals), System.Windows.Threading.DispatcherPriority.Background);
         }
 
-        private decimal ParseTaxRate()
+        private decimal SelectedTaxRate()
         {
-            return decimal.TryParse(TaxRateBox.Text, out var rate) && rate >= 0 ? rate : 0;
+            return TaxGroupCombo.SelectedItem is TaxGroup group ? group.TotalRate : 0;
+        }
+
+        private void TaxGroupCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            UpdateTotals();
         }
 
         private void UpdateTotals()
         {
             decimal subtotal = _lines.Sum(l => l.Total);
-            decimal tax = subtotal * ParseTaxRate() / 100;
+            decimal taxableSubtotal = _lines.Where(l => l.IsTaxable).Sum(l => l.Total);
+            decimal tax = taxableSubtotal * SelectedTaxRate() / 100;
             SubtotalText.Text = subtotal.ToString("C");
             TaxText.Text = tax.ToString("C");
             TotalText.Text = (subtotal + tax).ToString("C");
@@ -192,7 +221,13 @@ namespace QuickBooksClone.Views
             invoice.InvoiceNumber = InvoiceNumberBox.Text.Trim();
             invoice.InvoiceDate = InvoiceDatePicker.SelectedDate!.Value;
             invoice.DueDate = DueDatePicker.SelectedDate!.Value;
-            invoice.TaxRate = ParseTaxRate();
+
+            // Tax group with a rate snapshot, so old invoices keep their tax
+            // even if jurisdiction rates change later
+            var selectedGroup = TaxGroupCombo.SelectedItem as TaxGroup;
+            invoice.TaxGroupId = selectedGroup != null && selectedGroup.Id != 0 ? selectedGroup.Id : null;
+            invoice.TaxRate = SelectedTaxRate();
+
             invoice.Notes = NotesBox.Text;
             invoice.ModifiedDate = DateTime.Now;
 
@@ -206,7 +241,8 @@ namespace QuickBooksClone.Views
                     Description = row.Description,
                     Quantity = row.Quantity,
                     UnitPrice = row.UnitPrice,
-                    AccountId = row.AccountId
+                    AccountId = row.AccountId,
+                    IsTaxable = row.IsTaxable
                 });
             }
 

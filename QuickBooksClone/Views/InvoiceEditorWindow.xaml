@@ -49,8 +49,9 @@
             </StackPanel>
 
             <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,10,0">
-                <TextBlock Text="Tax Rate (%)" Margin="0,0,0,3"/>
-                <TextBox x:Name="TaxRateBox" Text="0"/>
+                <TextBlock Text="Sales Tax" Margin="0,0,0,3"/>
+                <ComboBox x:Name="TaxGroupCombo" DisplayMemberPath="DisplayName"
+                          SelectionChanged="TaxGroupCombo_SelectionChanged"/>
             </StackPanel>
 
             <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Margin="0,0,0,0">
@@ -86,6 +87,7 @@
                                             SelectedValuePath="Id"
                                             DisplayMemberPath="Name"
                                             Width="200"/>
+                    <DataGridCheckBoxColumn Header="Taxable" Binding="{Binding IsTaxable, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
                     <DataGridTextColumn Header="Total" Binding="{Binding Total, StringFormat=C, Mode=OneWay}" IsReadOnly="True" Width="120"/>
                 </DataGrid.Columns>
             </DataGrid>

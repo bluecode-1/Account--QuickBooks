@@ -26,6 +26,15 @@ Every transaction automatically posts to the general ledger:
 | Void | Reversing entry (originals are never deleted - full audit trail) |
 | Close Books | Income/expense accounts zeroed into Retained Earnings, period locked |
 
+### U.S. Tax & Compliance
+- **Sales tax by jurisdiction** - Define state/county/city/district tax rates, combine them into tax groups (e.g. "Los Angeles, CA 9.5%"), assign each rate to its tax agency (a vendor), and mark invoice lines taxable or non-taxable
+- **Sales Tax Liability report** - Taxable sales and tax collected per jurisdiction with the agency to remit to
+- **1099 vendor tracking** - Flag independent contractors as 1099 vendors (NEC/MISC), and get a calendar-year 1099 summary of payments with the $600 filing threshold indicated
+- **W-9 tracking** - Mark whether a signed W-9 is on file per vendor; save-time reminder lists 1099 vendors missing one
+- **EIN/SSN handling** - Company EIN in settings, vendor tax IDs auto-formatted (EIN XX-XXXXXXX, SSN XXX-XX-XXXX)
+- **Fiscal year setting** - Choose the fiscal year start month; report date ranges default to the current fiscal year
+- **Cash vs. accrual basis P&L** - Toggle the Profit & Loss between accrual (when invoices/bills post) and cash (when payments actually move)
+
 - **Draft → Post workflow** - Invoices, bills, and journal entries start as editable drafts; posting them writes to the ledger and makes them immutable
 - **Receive Payments** - Apply one customer payment across multiple invoices, with partial payment support and auto-apply
 - **Pay Bills** - Select open bills across vendors, choose the payment account; one payment is recorded per vendor
