@@ -25,6 +25,9 @@ namespace QuickBooksClone.Data
         public DbSet<TaxRate> TaxRates { get; set; } = null!;
         public DbSet<TaxGroup> TaxGroups { get; set; } = null!;
         public DbSet<TaxGroupComponent> TaxGroupComponents { get; set; } = null!;
+        public DbSet<Deposit> Deposits { get; set; } = null!;
+        public DbSet<DepositLine> DepositLines { get; set; } = null!;
+        public DbSet<Reconciliation> Reconciliations { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -204,6 +207,51 @@ namespace QuickBooksClone.Data
                 entity.Property(e => e.EIN).HasMaxLength(20);
             });
 
+            // Configure Deposit
+            modelBuilder.Entity<Deposit>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.DepositNumber).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.Memo).HasMaxLength(500);
+
+                entity.HasOne(e => e.BankAccount)
+                    .WithMany()
+                    .HasForeignKey(e => e.BankAccountId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(e => e.DepositNumber).IsUnique();
+            });
+
+            // Configure DepositLine
+            modelBuilder.Entity<DepositLine>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Amount).HasPrecision(18, 2);
+
+                entity.HasOne(e => e.Deposit)
+                    .WithMany(e => e.Lines)
+                    .HasForeignKey(e => e.DepositId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.Payment)
+                    .WithMany()
+                    .HasForeignKey(e => e.PaymentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // Configure Reconciliation
+            modelBuilder.Entity<Reconciliation>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.StatementEndingBalance).HasPrecision(18, 2);
+                entity.Property(e => e.ClearedBalance).HasPrecision(18, 2);
+
+                entity.HasOne(e => e.Account)
+                    .WithMany()
+                    .HasForeignKey(e => e.AccountId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
             // Configure TaxRate
             modelBuilder.Entity<TaxRate>(entity =>
             {
@@ -302,7 +350,8 @@ namespace QuickBooksClone.Data
                 new Account { Id = 14, AccountNumber = "6100", Name = "Utilities Expense", Type = AccountType.Expense, Category = AccountCategory.Expense, Balance = 0 },
                 new Account { Id = 15, AccountNumber = "6200", Name = "Salary Expense", Type = AccountType.Expense, Category = AccountCategory.Expense, Balance = 0 },
                 new Account { Id = 16, AccountNumber = "6300", Name = "Taxes & Licenses", Type = AccountType.Expense, Category = AccountCategory.Expense, Balance = 0 },
-                new Account { Id = 17, AccountNumber = "6900", Name = "Miscellaneous Expense", Type = AccountType.Expense, Category = AccountCategory.Expense, Balance = 0 }
+                new Account { Id = 17, AccountNumber = "6900", Name = "Miscellaneous Expense", Type = AccountType.Expense, Category = AccountCategory.Expense, Balance = 0 },
+                new Account { Id = 18, AccountNumber = "1050", Name = "Undeposited Funds", Type = AccountType.Asset, Category = AccountCategory.CurrentAsset, Balance = 0, IsCashEquivalent = true }
             );
         }
     }

@@ -23,6 +23,14 @@ A comprehensive desktop accounting management application similar to QuickBooks,
   - Sales Tax Liability by jurisdiction and 1099 Summary
 - **Export** - Every report exports to CSV (opens in Excel) or prints; choose the "Microsoft Print to PDF" printer to save a PDF
 
+### Banking & Money Management
+- **Undeposited Funds** - Customer payments default into the 1050 Undeposited Funds holding account (QuickBooks-style), then get grouped into bank deposits
+- **Make Deposit** - Select held payments, pick the bank account, and record one deposit that matches how the bank statement will show it (Dr Bank / Cr Undeposited Funds)
+- **Bank Reconciliation** - Check off transactions against the bank statement; the difference must reach $0.00 before finishing; cleared status is tracked per ledger line
+- **Bank Feed Import** - Import OFX/QFX/CSV files; transactions auto-match against uncleared ledger lines (same amount, ±7 days) and matched lines are cleared; unmatched ones can be categorized and posted on the spot
+- **Transfer Funds** - Simple account-to-account transfer entry
+- **Check Printing** - Print vendor payment checks on U.S. check stock: voucher format (check + 2 stubs listing bills paid) or 3-per-page, with amount-in-words and automatic check numbering
+
 ### Double-Entry Accounting Engine
 Every transaction automatically posts to the general ledger:
 

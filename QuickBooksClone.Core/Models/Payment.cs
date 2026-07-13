@@ -20,6 +20,9 @@ namespace QuickBooksClone.Core.Models
         public string Notes { get; set; } = string.Empty;
         public bool IsVoided { get; set; }
 
+        /// <summary>Check number assigned when a vendor payment check is printed.</summary>
+        public string CheckNumber { get; set; } = string.Empty;
+
         // Customer payments
         public int? CustomerId { get; set; }
         public Customer? Customer { get; set; }

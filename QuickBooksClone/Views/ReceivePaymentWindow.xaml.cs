@@ -75,8 +75,12 @@ namespace QuickBooksClone.Views
                 .OrderBy(a => a.AccountNumber)
                 .ToListAsync();
             DepositToCombo.ItemsSource = assetAccounts;
-            DepositToCombo.SelectedValue = assetAccounts
-                .FirstOrDefault(a => a.AccountNumber == PostingService.CashNumber)?.Id;
+
+            // Default to Undeposited Funds (QuickBooks-style): payments are held
+            // there until grouped into a bank deposit on the Banking screen.
+            DepositToCombo.SelectedValue =
+                (assetAccounts.FirstOrDefault(a => a.AccountNumber == PostingService.UndepositedFundsNumber)
+                 ?? assetAccounts.FirstOrDefault(a => a.AccountNumber == PostingService.CashNumber))?.Id;
 
             if (_preselectedCustomerId.HasValue)
                 CustomerCombo.SelectedValue = _preselectedCustomerId.Value;

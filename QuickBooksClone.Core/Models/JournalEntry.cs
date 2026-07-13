@@ -52,6 +52,13 @@ namespace QuickBooksClone.Core.Models
         public string Description { get; set; } = string.Empty;
         public decimal DebitAmount { get; set; }
         public decimal CreditAmount { get; set; }
+
+        /// <summary>True once this line has been matched to a bank statement (cleared the bank).</summary>
+        public bool IsCleared { get; set; }
+        public DateTime? ClearedDate { get; set; }
+
+        /// <summary>The reconciliation session that cleared this line, if any.</summary>
+        public int? ReconciliationId { get; set; }
     }
 
     public enum JournalSourceType
@@ -62,6 +69,8 @@ namespace QuickBooksClone.Core.Models
         CustomerPayment,
         VendorPayment,
         Reversal,
-        Closing
+        Closing,
+        Deposit,
+        Transfer
     }
 }

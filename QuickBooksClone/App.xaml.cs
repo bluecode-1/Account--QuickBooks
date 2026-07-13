@@ -28,9 +28,10 @@ namespace QuickBooksClone
                     // Repositories
                     services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
-                    // Posting engine and reports
+                    // Posting engine, reports, and banking
                     services.AddScoped<PostingService>();
                     services.AddScoped<ReportingService>();
+                    services.AddScoped<BankingService>();
 
                     // ViewModels
                     services.AddTransient<MainViewModel>();
@@ -42,6 +43,7 @@ namespace QuickBooksClone
                     services.AddTransient<AccountsViewModel>();
                     services.AddTransient<JournalEntriesViewModel>();
                     services.AddTransient<TaxRatesViewModel>();
+                    services.AddTransient<BankingViewModel>();
                     services.AddTransient<ReportsViewModel>();
 
                     // Views

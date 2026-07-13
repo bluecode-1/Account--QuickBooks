@@ -26,6 +26,7 @@ namespace QuickBooksClone.ViewModels
             NavigateToVendorsCommand = new RelayCommand(_ => NavigateTo<VendorsViewModel>());
             NavigateToInvoicesCommand = new RelayCommand(_ => NavigateTo<InvoicesViewModel>());
             NavigateToBillsCommand = new RelayCommand(_ => NavigateTo<BillsViewModel>());
+            NavigateToBankingCommand = new RelayCommand(_ => NavigateTo<BankingViewModel>());
             NavigateToAccountsCommand = new RelayCommand(_ => NavigateTo<AccountsViewModel>());
             NavigateToJournalEntriesCommand = new RelayCommand(_ => NavigateTo<JournalEntriesViewModel>());
             NavigateToTaxRatesCommand = new RelayCommand(_ => NavigateTo<TaxRatesViewModel>());
@@ -44,6 +45,7 @@ namespace QuickBooksClone.ViewModels
         public ICommand NavigateToVendorsCommand { get; }
         public ICommand NavigateToInvoicesCommand { get; }
         public ICommand NavigateToBillsCommand { get; }
+        public ICommand NavigateToBankingCommand { get; }
         public ICommand NavigateToAccountsCommand { get; }
         public ICommand NavigateToJournalEntriesCommand { get; }
         public ICommand NavigateToTaxRatesCommand { get; }

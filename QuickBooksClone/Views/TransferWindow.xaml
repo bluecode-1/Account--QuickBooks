@@ -1,0 +1,50 @@
+<Window x:Class="QuickBooksClone.Views.TransferWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Transfer Funds"
+        Height="360" Width="460"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="Transfer Funds" FontSize="24" FontWeight="Bold" Margin="0,0,0,20"/>
+
+        <StackPanel Grid.Row="1">
+            <TextBlock Text="Transfer From *" Margin="0,0,0,3"/>
+            <ComboBox x:Name="FromAccountCombo" DisplayMemberPath="Name" SelectedValuePath="Id" Margin="0,0,0,15"/>
+
+            <TextBlock Text="Transfer To *" Margin="0,0,0,3"/>
+            <ComboBox x:Name="ToAccountCombo" DisplayMemberPath="Name" SelectedValuePath="Id" Margin="0,0,0,15"/>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Margin="0,0,10,15">
+                    <TextBlock Text="Date" Margin="0,0,0,3"/>
+                    <DatePicker x:Name="TransferDatePicker"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Margin="0,0,0,15">
+                    <TextBlock Text="Amount *" Margin="0,0,0,3"/>
+                    <TextBox x:Name="AmountBox"/>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Text="Memo" Margin="0,0,0,3"/>
+            <TextBox x:Name="MemoBox"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Content="Record Transfer" Click="Save_Click" Style="{StaticResource PrimaryButtonStyle}" Width="130" Margin="0,0,10,0"/>
+            <Button Content="Cancel" Click="Cancel_Click" Width="100"/>
+        </StackPanel>
+    </Grid>
+</Window>

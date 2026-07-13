@@ -23,6 +23,7 @@ namespace QuickBooksClone.Data.Services
     public class PostingService
     {
         public const string CashNumber = "1000";
+        public const string UndepositedFundsNumber = "1050";
         public const string AccountsReceivableNumber = "1200";
         public const string AccountsPayableNumber = "2000";
         public const string SalesTaxPayableNumber = "2100";
@@ -693,6 +694,154 @@ namespace QuickBooksClone.Data.Services
             await CreateReversingEntryAsync(entry, reason);
             await _context.SaveChangesAsync();
             await RecalculateBalancesAsync();
+        }
+
+        // ------------------------------------------------------------------
+        // Bank deposits (Undeposited Funds -> Bank)
+        // ------------------------------------------------------------------
+
+        public async Task<string> NextDepositNumberAsync()
+            => $"DEP-{await _context.Deposits.CountAsync() + 1:D4}";
+
+        /// <summary>
+        /// Groups customer payments held in Undeposited Funds into one bank
+        /// deposit and posts: Dr Bank / Cr Undeposited Funds.
+        /// </summary>
+        public async Task<Deposit> CreateDepositAsync(int bankAccountId, DateTime depositDate,
+            string memo, IReadOnlyList<int> paymentIds)
+        {
+            if (paymentIds == null || paymentIds.Count == 0)
+                throw new InvalidOperationException("Select at least one payment to deposit.");
+
+            await EnsureDateNotLockedAsync(depositDate);
+
+            var undepositedFunds = await GetAccountAsync(UndepositedFundsNumber);
+            if (bankAccountId == undepositedFunds.Id)
+                throw new InvalidOperationException("Choose a bank account other than Undeposited Funds.");
+
+            var deposit = new Deposit
+            {
+                DepositNumber = await NextDepositNumberAsync(),
+                DepositDate = depositDate,
+                BankAccountId = bankAccountId,
+                Memo = memo ?? string.Empty
+            };
+
+            foreach (int paymentId in paymentIds)
+            {
+                var payment = await _context.Payments.FirstAsync(p => p.Id == paymentId);
+                if (payment.IsVoided)
+                    throw new InvalidOperationException($"Payment {payment.PaymentNumber} is void.");
+
+                bool alreadyDeposited = await _context.DepositLines
+                    .AnyAsync(l => l.PaymentId == paymentId && !l.Deposit.IsVoided);
+                if (alreadyDeposited)
+                    throw new InvalidOperationException($"Payment {payment.PaymentNumber} is already deposited.");
+
+                deposit.Lines.Add(new DepositLine { PaymentId = paymentId, Amount = payment.Amount });
+            }
+
+            _context.Deposits.Add(deposit);
+            await _context.SaveChangesAsync();
+
+            var entry = new JournalEntry
+            {
+                JournalNumber = await NextJournalNumberAsync(),
+                EntryDate = depositDate,
+                Description = $"Deposit {deposit.DepositNumber}",
+                Reference = deposit.DepositNumber,
+                SourceType = JournalSourceType.Deposit,
+                SourceId = deposit.Id,
+                IsPosted = true,
+                PostedDate = DateTime.Now,
+                JournalEntryLines =
+                {
+                    new JournalEntryLine
+                    {
+                        LineNumber = 1,
+                        AccountId = bankAccountId,
+                        Description = $"Deposit {deposit.DepositNumber}",
+                        DebitAmount = deposit.Total
+                    },
+                    new JournalEntryLine
+                    {
+                        LineNumber = 2,
+                        AccountId = undepositedFunds.Id,
+                        Description = $"Deposit {deposit.DepositNumber} from Undeposited Funds",
+                        CreditAmount = deposit.Total
+                    }
+                }
+            };
+
+            _context.JournalEntries.Add(entry);
+            await _context.SaveChangesAsync();
+            await RecalculateBalancesAsync();
+            return deposit;
+        }
+
+        /// <summary>Voids a deposit: reverses its ledger entry so the payments return to Undeposited Funds.</summary>
+        public async Task VoidDepositAsync(Deposit deposit, string reason)
+        {
+            if (deposit.IsVoided)
+                throw new InvalidOperationException("This deposit is already void.");
+
+            await ReverseEntriesForSourceAsync(JournalSourceType.Deposit, deposit.Id, reason);
+            deposit.IsVoided = true;
+            await _context.SaveChangesAsync();
+            await RecalculateBalancesAsync();
+        }
+
+        // ------------------------------------------------------------------
+        // Transfers between accounts
+        // ------------------------------------------------------------------
+
+        /// <summary>Records a funds transfer: Dr To-account / Cr From-account.</summary>
+        public async Task<JournalEntry> CreateTransferAsync(int fromAccountId, int toAccountId,
+            DateTime transferDate, decimal amount, string memo)
+        {
+            if (fromAccountId == toAccountId)
+                throw new InvalidOperationException("Choose two different accounts.");
+            if (amount <= 0)
+                throw new InvalidOperationException("The transfer amount must be greater than zero.");
+
+            await EnsureDateNotLockedAsync(transferDate);
+
+            var fromAccount = await _context.Accounts.FirstAsync(a => a.Id == fromAccountId);
+            var toAccount = await _context.Accounts.FirstAsync(a => a.Id == toAccountId);
+
+            var entry = new JournalEntry
+            {
+                JournalNumber = await NextJournalNumberAsync(),
+                EntryDate = transferDate,
+                Description = string.IsNullOrWhiteSpace(memo)
+                    ? $"Transfer from {fromAccount.Name} to {toAccount.Name}"
+                    : memo,
+                SourceType = JournalSourceType.Transfer,
+                IsPosted = true,
+                PostedDate = DateTime.Now,
+                JournalEntryLines =
+                {
+                    new JournalEntryLine
+                    {
+                        LineNumber = 1,
+                        AccountId = toAccountId,
+                        Description = $"Transfer in from {fromAccount.Name}",
+                        DebitAmount = amount
+                    },
+                    new JournalEntryLine
+                    {
+                        LineNumber = 2,
+                        AccountId = fromAccountId,
+                        Description = $"Transfer out to {toAccount.Name}",
+                        CreditAmount = amount
+                    }
+                }
+            };
+
+            _context.JournalEntries.Add(entry);
+            await _context.SaveChangesAsync();
+            await RecalculateBalancesAsync();
+            return entry;
         }
 
         // ------------------------------------------------------------------

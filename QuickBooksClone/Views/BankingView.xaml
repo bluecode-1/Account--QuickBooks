@@ -1,0 +1,84 @@
+<UserControl x:Class="QuickBooksClone.Views.BankingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="Banking" FontSize="32" FontWeight="Bold" Margin="0,0,0,20"/>
+
+        <!-- Actions -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,15">
+            <Button Content="Make Deposit..." Command="{Binding MakeDepositCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Transfer Funds..." Command="{Binding TransferCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Reconcile..." Command="{Binding ReconcileCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Import Bank File..." Command="{Binding ImportCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Print Checks..." Command="{Binding PrintChecksCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,30,0"/>
+            <Button Content="Refresh" Command="{Binding RefreshCommand}"/>
+        </StackPanel>
+
+        <!-- Undeposited funds -->
+        <Grid Grid.Row="2" Margin="0,0,0,15">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Text="Undeposited Funds" FontSize="16" FontWeight="Bold"/>
+                <TextBlock Text="{Binding UndepositedTotal, StringFormat=' - {0:C} waiting to deposit'}"
+                           FontSize="16" Foreground="#E67E22" FontWeight="Bold"/>
+            </StackPanel>
+
+            <DataGrid Grid.Row="1" ItemsSource="{Binding UndepositedPayments}"
+                      AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                      Background="White" BorderBrush="#BDC3C7">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Payment #" Binding="{Binding PaymentNumber}" Width="110"/>
+                    <DataGridTextColumn Header="Date" Binding="{Binding PaymentDate, StringFormat=d}" Width="100"/>
+                    <DataGridTextColumn Header="Customer" Binding="{Binding Customer.CompanyName}" Width="*"/>
+                    <DataGridTextColumn Header="Method" Binding="{Binding Method}" Width="110"/>
+                    <DataGridTextColumn Header="Reference" Binding="{Binding ReferenceNumber}" Width="120"/>
+                    <DataGridTextColumn Header="Amount" Binding="{Binding Amount, StringFormat=C}" Width="120"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+
+        <!-- Recent deposits -->
+        <Grid Grid.Row="3">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Text="Recent Deposits" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                <Button Content="Void Deposit" Command="{Binding VoidDepositCommand}"
+                        Style="{StaticResource DangerButtonStyle}" Margin="15,0,0,0"/>
+            </StackPanel>
+
+            <DataGrid Grid.Row="1" ItemsSource="{Binding RecentDeposits}"
+                      SelectedItem="{Binding SelectedDeposit}"
+                      AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                      Background="White" BorderBrush="#BDC3C7">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Deposit #" Binding="{Binding DepositNumber}" Width="110"/>
+                    <DataGridTextColumn Header="Date" Binding="{Binding DepositDate, StringFormat=d}" Width="100"/>
+                    <DataGridTextColumn Header="Bank Account" Binding="{Binding BankAccount.Name}" Width="*"/>
+                    <DataGridTextColumn Header="Payments" Binding="{Binding Lines.Count}" Width="90"/>
+                    <DataGridTextColumn Header="Total" Binding="{Binding Total, StringFormat=C}" Width="120"/>
+                    <DataGridCheckBoxColumn Header="Voided" Binding="{Binding IsVoided}" Width="70"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+    </Grid>
+</UserControl>
