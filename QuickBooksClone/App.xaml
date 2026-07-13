@@ -1,7 +1,12 @@
+<!-- No StartupUri: MainWindow is created in App.xaml.cs OnStartup with its
+     ViewModel injected. A StartupUri here would open a second, blank window.
+     ShutdownMode starts as OnExplicitShutdown so closing the license activation
+     dialog doesn't terminate the app; OnStartup switches it to OnMainWindowClose
+     once the main window is shown. -->
 <Application x:Class="QuickBooksClone.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             StartupUri="Views/MainWindow.xaml">
+             ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>

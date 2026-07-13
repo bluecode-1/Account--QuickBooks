@@ -65,7 +65,11 @@ namespace QuickBooksClone
             // Show main window
             var mainWindow = _host.Services.GetRequiredService<MainWindow>();
             mainWindow.DataContext = _host.Services.GetRequiredService<MainViewModel>();
+            MainWindow = mainWindow;
             mainWindow.Show();
+
+            // Now that the main window exists, let closing it end the application
+            ShutdownMode = ShutdownMode.OnMainWindowClose;
 
             base.OnStartup(e);
         }
