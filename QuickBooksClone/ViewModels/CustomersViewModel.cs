@@ -16,17 +16,19 @@ namespace QuickBooksClone.ViewModels
         private readonly AccountingDbContext _context;
         private readonly ReportingService _reportingService;
         private ObservableCollection<Customer> _customers = new();
+        private System.Collections.Generic.List<Customer> _allCustomers = new();
         private Customer? _selectedCustomer;
+        private string _filterText = string.Empty;
 
         public CustomersViewModel(AccountingDbContext context, ReportingService reportingService)
         {
             _context = context;
             _reportingService = reportingService;
             AddCustomerCommand = new RelayCommand(_ => AddCustomer());
-            DeleteCustomerCommand = new RelayCommand(_ => DeleteCustomer(), _ => SelectedCustomer != null);
+            DeleteCustomerCommand = new AsyncRelayCommand(async _ => await DeleteCustomerAsync(), _ => SelectedCustomer != null);
             StatementCommand = new RelayCommand(_ => OpenStatement());
-            SaveCommand = new RelayCommand(async _ => await SaveAsync());
-            _ = LoadCustomersAsync();
+            SaveCommand = new AsyncRelayCommand(async _ => await SaveAsync());
+            RunSafe(LoadCustomersAsync);
         }
 
         public ObservableCollection<Customer> Customers
@@ -39,6 +41,24 @@ namespace QuickBooksClone.ViewModels
         {
             get => _selectedCustomer;
             set => SetProperty(ref _selectedCustomer, value);
+        }
+
+        public string FilterText
+        {
+            get => _filterText;
+            set { SetProperty(ref _filterText, value); ApplyFilter(); }
+        }
+
+        private void ApplyFilter()
+        {
+            var filtered = string.IsNullOrWhiteSpace(_filterText)
+                ? _allCustomers
+                : _allCustomers.Where(c =>
+                    c.CompanyName.Contains(_filterText, System.StringComparison.OrdinalIgnoreCase) ||
+                    c.ContactName.Contains(_filterText, System.StringComparison.OrdinalIgnoreCase) ||
+                    c.Email.Contains(_filterText, System.StringComparison.OrdinalIgnoreCase) ||
+                    c.CustomerNumber.Contains(_filterText, System.StringComparison.OrdinalIgnoreCase)).ToList();
+            Customers = new ObservableCollection<Customer>(filtered);
         }
 
         public ICommand AddCustomerCommand { get; }
@@ -69,11 +89,11 @@ namespace QuickBooksClone.ViewModels
 
         private async Task LoadCustomersAsync()
         {
-            var customers = await _context.Customers
+            _allCustomers = await _context.Customers
                 .OrderBy(c => c.CompanyName)
                 .ToListAsync();
 
-            Customers = new ObservableCollection<Customer>(customers);
+            ApplyFilter();
         }
 
         private void AddCustomer()
@@ -92,14 +112,30 @@ namespace QuickBooksClone.ViewModels
             SelectedCustomer = newCustomer;
         }
 
-        private void DeleteCustomer()
+        private async Task DeleteCustomerAsync()
         {
-            if (SelectedCustomer != null)
+            if (SelectedCustomer == null) return;
+
+            bool hasActivity = await _context.Invoices.AnyAsync(i => i.CustomerId == SelectedCustomer.Id)
+                            || await _context.Payments.AnyAsync(p => p.CustomerId == SelectedCustomer.Id)
+                            || await _context.Estimates.AnyAsync(e => e.CustomerId == SelectedCustomer.Id);
+            if (hasActivity)
             {
-                _context.Customers.Remove(SelectedCustomer);
-                _context.SaveChanges();
-                Customers.Remove(SelectedCustomer);
+                MessageBox.Show(
+                    "This customer has invoices, payments, or estimates and cannot be deleted. " +
+                    "Mark them inactive instead.",
+                    "Customers", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
             }
+
+            var confirm = MessageBox.Show(
+                $"Delete customer '{SelectedCustomer.CompanyName}'? This cannot be undone.",
+                "Delete Customer", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes) return;
+
+            _context.Customers.Remove(SelectedCustomer);
+            await _context.SaveChangesAsync();
+            Customers.Remove(SelectedCustomer);
         }
     }
 }

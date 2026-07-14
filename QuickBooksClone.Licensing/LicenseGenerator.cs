@@ -62,9 +62,10 @@ namespace QuickBooksClone.Licensing
         }
 
         /// <summary>
-        /// Creates a trial license (30 days)
+        /// Creates a trial license (30 days).
+        /// Pass a machineId to lock the license to one computer; Guid.Empty (default) = any machine.
         /// </summary>
-        public string GenerateTrialLicense(string companyName, string email)
+        public string GenerateTrialLicense(string companyName, string email, Guid machineId = default)
         {
             var licenseInfo = new LicenseInfo
             {
@@ -75,16 +76,17 @@ namespace QuickBooksClone.Licensing
                 Type = LicenseType.Trial,
                 MaxUsers = 1,
                 ProductVersion = "1.0",
-                MachineId = Guid.NewGuid()
+                MachineId = machineId
             };
 
             return GenerateLicense(licenseInfo);
         }
 
         /// <summary>
-        /// Creates a professional license (1 year)
+        /// Creates a professional license (1 year).
+        /// Pass a machineId to lock the license to one computer; Guid.Empty (default) = any machine.
         /// </summary>
-        public string GenerateProfessionalLicense(string companyName, string email, int maxUsers = 5)
+        public string GenerateProfessionalLicense(string companyName, string email, int maxUsers = 5, Guid machineId = default)
         {
             var licenseInfo = new LicenseInfo
             {
@@ -95,16 +97,17 @@ namespace QuickBooksClone.Licensing
                 Type = LicenseType.Professional,
                 MaxUsers = maxUsers,
                 ProductVersion = "1.0",
-                MachineId = Guid.NewGuid()
+                MachineId = machineId
             };
 
             return GenerateLicense(licenseInfo);
         }
 
         /// <summary>
-        /// Creates an enterprise license (unlimited users, 1 year)
+        /// Creates an enterprise license (unlimited users, 1 year).
+        /// Pass a machineId to lock the license to one computer; Guid.Empty (default) = any machine.
         /// </summary>
-        public string GenerateEnterpriseLicense(string companyName, string email)
+        public string GenerateEnterpriseLicense(string companyName, string email, Guid machineId = default)
         {
             var licenseInfo = new LicenseInfo
             {
@@ -115,7 +118,7 @@ namespace QuickBooksClone.Licensing
                 Type = LicenseType.Enterprise,
                 MaxUsers = -1, // Unlimited
                 ProductVersion = "1.0",
-                MachineId = Guid.NewGuid()
+                MachineId = machineId
             };
 
             return GenerateLicense(licenseInfo);

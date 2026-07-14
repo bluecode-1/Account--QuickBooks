@@ -21,9 +21,11 @@
                     Style="{StaticResource DangerButtonStyle}" Margin="0,0,10,0"/>
             <Button Content="Delete Draft" Command="{Binding DeleteDraftCommand}"
                     Style="{StaticResource DangerButtonStyle}" Margin="0,0,10,0"/>
-            <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,30,0"/>
+            <Button Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,20,0"/>
             <Button Content="Close the Books..." Command="{Binding CloseBooksCommand}"
-                    Style="{StaticResource DangerButtonStyle}"/>
+                    Style="{StaticResource DangerButtonStyle}" Margin="0,0,20,0"/>
+            <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+            <TextBox Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}" Width="170" VerticalAlignment="Center"/>
         </StackPanel>
 
         <DataGrid Grid.Row="2" ItemsSource="{Binding JournalEntries}"

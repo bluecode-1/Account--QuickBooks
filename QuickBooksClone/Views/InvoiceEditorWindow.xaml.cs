@@ -313,9 +313,22 @@ namespace QuickBooksClone.Views
             return invoice;
         }
 
+        private async System.Threading.Tasks.Task<bool> IsDuplicateNumberAsync()
+        {
+            string number = InvoiceNumberBox.Text.Trim();
+            int existingId = _existing?.Id ?? 0;
+            bool duplicate = await _context.Invoices
+                .AnyAsync(i => i.InvoiceNumber == number && i.Id != existingId);
+            if (duplicate)
+                MessageBox.Show($"Invoice number '{number}' is already in use. Choose a different number.",
+                    "Duplicate Number", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return duplicate;
+        }
+
         private async void SaveDraft_Click(object sender, RoutedEventArgs e)
         {
             if (!Validate(out int customerId)) return;
+            if (await IsDuplicateNumberAsync()) return;
 
             try
             {
@@ -335,6 +348,7 @@ namespace QuickBooksClone.Views
         private async void SaveAndPost_Click(object sender, RoutedEventArgs e)
         {
             if (!Validate(out int customerId)) return;
+            if (await IsDuplicateNumberAsync()) return;
 
             try
             {

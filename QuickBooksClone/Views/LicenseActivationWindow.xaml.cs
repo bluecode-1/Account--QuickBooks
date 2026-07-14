@@ -11,6 +11,9 @@ namespace QuickBooksClone.Views
         {
             InitializeComponent();
             _licenseManager = licenseManager;
+
+            // Shown so customers can request a hardware-locked license for this machine
+            MachineIdText.Text = $"This machine's ID: {MachineIdProvider.GetMachineIdDisplay()}";
         }
 
         private void ActivateButton_Click(object sender, RoutedEventArgs e)

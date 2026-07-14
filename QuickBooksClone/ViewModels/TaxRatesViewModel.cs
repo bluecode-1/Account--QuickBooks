@@ -24,13 +24,13 @@ namespace QuickBooksClone.ViewModels
         {
             _context = context;
 
-            AddRateCommand = new RelayCommand(async _ => await AddRateAsync());
-            DeleteRateCommand = new RelayCommand(async _ => await DeleteRateAsync(), _ => SelectedTaxRate != null);
-            SaveCommand = new RelayCommand(async _ => await SaveAsync());
+            AddRateCommand = new AsyncRelayCommand(async _ => await AddRateAsync());
+            DeleteRateCommand = new AsyncRelayCommand(async _ => await DeleteRateAsync(), _ => SelectedTaxRate != null);
+            SaveCommand = new AsyncRelayCommand(async _ => await SaveAsync());
             NewGroupCommand = new RelayCommand(_ => NewGroup());
-            DeleteGroupCommand = new RelayCommand(async _ => await DeleteGroupAsync(), _ => SelectedTaxGroup != null);
+            DeleteGroupCommand = new AsyncRelayCommand(async _ => await DeleteGroupAsync(), _ => SelectedTaxGroup != null);
 
-            _ = LoadAsync();
+            RunSafe(LoadAsync);
         }
 
         public ObservableCollection<TaxRate> TaxRates
@@ -138,7 +138,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             if (window.ShowDialog() == true)
-                _ = LoadAsync();
+                RunSafe(LoadAsync);
         }
 
         private async Task DeleteGroupAsync()

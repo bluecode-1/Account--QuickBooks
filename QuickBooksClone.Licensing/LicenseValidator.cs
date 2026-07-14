@@ -76,6 +76,16 @@ namespace QuickBooksClone.Licensing
                     return (false, licenseInfo, "Invalid license dates");
                 }
 
+                // Optional hardware lock: a non-empty MachineId must match this machine
+                if (licenseInfo.MachineId != Guid.Empty &&
+                    licenseInfo.MachineId != MachineIdProvider.GetMachineId())
+                {
+                    return (false, licenseInfo,
+                        "This license is locked to a different machine. " +
+                        $"This machine's ID is {MachineIdProvider.GetMachineIdDisplay()} - " +
+                        "send it to your vendor to obtain a license for this computer.");
+                }
+
                 return (true, licenseInfo, "License is valid");
             }
             catch (Exception ex)

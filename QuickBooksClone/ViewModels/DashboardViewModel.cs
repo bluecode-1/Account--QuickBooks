@@ -21,7 +21,7 @@ namespace QuickBooksClone.ViewModels
         public DashboardViewModel(AccountingDbContext context)
         {
             _context = context;
-            _ = LoadDashboardDataAsync();
+            RunSafe(LoadDashboardDataAsync);
         }
 
         public int TotalCustomers

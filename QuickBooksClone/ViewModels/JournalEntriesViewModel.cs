@@ -17,7 +17,9 @@ namespace QuickBooksClone.ViewModels
         private readonly AccountingDbContext _context;
         private readonly PostingService _postingService;
         private ObservableCollection<JournalEntry> _journalEntries = new();
+        private System.Collections.Generic.List<JournalEntry> _allEntries = new();
         private JournalEntry? _selectedEntry;
+        private string _filterText = string.Empty;
 
         public JournalEntriesViewModel(AccountingDbContext context, PostingService postingService)
         {
@@ -27,16 +29,16 @@ namespace QuickBooksClone.ViewModels
             NewEntryCommand = new RelayCommand(_ => NewEntry());
             EditEntryCommand = new RelayCommand(_ => EditEntry(),
                 _ => SelectedEntry is { IsPosted: false, SourceType: JournalSourceType.Manual });
-            PostEntryCommand = new RelayCommand(async _ => await PostEntryAsync(),
+            PostEntryCommand = new AsyncRelayCommand(async _ => await PostEntryAsync(),
                 _ => SelectedEntry is { IsPosted: false, SourceType: JournalSourceType.Manual });
-            VoidEntryCommand = new RelayCommand(async _ => await VoidEntryAsync(),
+            VoidEntryCommand = new AsyncRelayCommand(async _ => await VoidEntryAsync(),
                 _ => SelectedEntry is { IsPosted: true, IsReversed: false, SourceType: JournalSourceType.Manual });
-            DeleteDraftCommand = new RelayCommand(async _ => await DeleteDraftAsync(),
+            DeleteDraftCommand = new AsyncRelayCommand(async _ => await DeleteDraftAsync(),
                 _ => SelectedEntry is { IsPosted: false, SourceType: JournalSourceType.Manual });
             CloseBooksCommand = new RelayCommand(_ => CloseBooks());
-            RefreshCommand = new RelayCommand(async _ => await LoadJournalEntriesAsync());
+            RefreshCommand = new AsyncRelayCommand(async _ => await LoadJournalEntriesAsync());
 
-            _ = LoadJournalEntriesAsync();
+            RunSafe(LoadJournalEntriesAsync);
         }
 
         public ObservableCollection<JournalEntry> JournalEntries
@@ -51,6 +53,32 @@ namespace QuickBooksClone.ViewModels
             set => SetProperty(ref _selectedEntry, value);
         }
 
+        public string FilterText
+        {
+            get => _filterText;
+            set { SetProperty(ref _filterText, value); ApplyFilter(); }
+        }
+
+        /// <summary>Matches journal number, description, source type, exact amount, or date.</summary>
+        private void ApplyFilter()
+        {
+            var filtered = _allEntries.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(_filterText))
+            {
+                string text = _filterText.Trim();
+                bool isAmount = decimal.TryParse(text, out decimal amount);
+                bool isDate = DateTime.TryParse(text, out DateTime date);
+
+                filtered = _allEntries.Where(je =>
+                    je.JournalNumber.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                    je.Description.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                    je.SourceType.ToString().Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                    (isAmount && Math.Abs(je.TotalDebits - amount) < 0.005m) ||
+                    (isDate && je.EntryDate.Date == date.Date));
+            }
+            JournalEntries = new ObservableCollection<JournalEntry>(filtered);
+        }
+
         public ICommand NewEntryCommand { get; }
         public ICommand EditEntryCommand { get; }
         public ICommand PostEntryCommand { get; }
@@ -63,14 +91,14 @@ namespace QuickBooksClone.ViewModels
         {
             try
             {
-                var entries = await _context.JournalEntries
+                _allEntries = await _context.JournalEntries
                     .Include(je => je.JournalEntryLines)
                         .ThenInclude(jel => jel.Account)
                     .OrderByDescending(je => je.EntryDate)
                     .ThenByDescending(je => je.Id)
                     .ToListAsync();
 
-                JournalEntries = new ObservableCollection<JournalEntry>(entries);
+                ApplyFilter();
             }
             catch (Exception ex)
             {
@@ -85,7 +113,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             if (window.ShowDialog() == true)
-                _ = LoadJournalEntriesAsync();
+                RunSafe(LoadJournalEntriesAsync);
         }
 
         private void EditEntry()
@@ -97,7 +125,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             if (window.ShowDialog() == true)
-                _ = LoadJournalEntriesAsync();
+                RunSafe(LoadJournalEntriesAsync);
         }
 
         private async Task PostEntryAsync()
@@ -164,7 +192,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             if (window.ShowDialog() == true)
-                _ = LoadJournalEntriesAsync();
+                RunSafe(LoadJournalEntriesAsync);
         }
     }
 }

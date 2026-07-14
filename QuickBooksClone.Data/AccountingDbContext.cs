@@ -1,5 +1,12 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using QuickBooksClone.Core.Models;
+using QuickBooksClone.Core.Utils;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace QuickBooksClone.Data
 {
@@ -34,6 +41,86 @@ namespace QuickBooksClone.Data
         public DbSet<RecurringTemplate> RecurringTemplates { get; set; } = null!;
         public DbSet<TrackingClass> TrackingClasses { get; set; } = null!;
         public DbSet<MemorizedReport> MemorizedReports { get; set; } = null!;
+        public DbSet<AuditLog> AuditLogs { get; set; } = null!;
+        public DbSet<User> Users { get; set; } = null!;
+
+        // ------------------------------------------------------------------
+        // Audit trail: every add/modify/delete is logged with the current user.
+        // ------------------------------------------------------------------
+
+        private bool _auditSuppressed;
+
+        public override int SaveChanges()
+        {
+            var pending = CollectAuditEntries();
+            int result = base.SaveChanges();
+            WriteAuditEntries(pending);
+            if (pending.Count > 0) base.SaveChanges();
+            return result;
+        }
+
+        public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            var pending = CollectAuditEntries();
+            int result = await base.SaveChangesAsync(cancellationToken);
+            WriteAuditEntries(pending);
+            if (pending.Count > 0) await base.SaveChangesAsync(cancellationToken);
+            return result;
+        }
+
+        private List<(EntityEntry Entry, string Action, string Details)> CollectAuditEntries()
+        {
+            var pending = new List<(EntityEntry, string, string)>();
+            if (_auditSuppressed) return pending;
+
+            foreach (var entry in ChangeTracker.Entries())
+            {
+                if (entry.Entity is AuditLog) continue;
+                if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)) continue;
+
+                string details = entry.State == EntityState.Modified
+                    ? "Changed: " + string.Join(", ", entry.Properties
+                        .Where(p => p.IsModified)
+                        .Select(p => p.Metadata.Name)
+                        .Take(20))
+                    : string.Empty;
+
+                pending.Add((entry, entry.State.ToString(), details));
+            }
+
+            return pending;
+        }
+
+        private void WriteAuditEntries(List<(EntityEntry Entry, string Action, string Details)> pending)
+        {
+            if (pending.Count == 0) return;
+
+            _auditSuppressed = true;
+            try
+            {
+                foreach (var (entry, action, details) in pending)
+                {
+                    string key = string.Empty;
+                    var keyProperty = entry.Metadata.FindPrimaryKey()?.Properties.FirstOrDefault();
+                    if (keyProperty != null)
+                        key = entry.Property(keyProperty.Name).CurrentValue?.ToString() ?? string.Empty;
+
+                    AuditLogs.Add(new AuditLog
+                    {
+                        Timestamp = DateTime.Now,
+                        UserName = CurrentUser.Name,
+                        Action = action,
+                        EntityType = entry.Metadata.ClrType.Name,
+                        EntityKey = key,
+                        Details = details
+                    });
+                }
+            }
+            finally
+            {
+                _auditSuppressed = false;
+            }
+        }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -280,6 +367,28 @@ namespace QuickBooksClone.Data
             {
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            });
+
+            // Configure AuditLog
+            modelBuilder.Entity<AuditLog>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.UserName).HasMaxLength(100);
+                entity.Property(e => e.Action).HasMaxLength(20);
+                entity.Property(e => e.EntityType).HasMaxLength(100);
+                entity.Property(e => e.EntityKey).HasMaxLength(50);
+                entity.Property(e => e.Details).HasMaxLength(1000);
+                entity.HasIndex(e => e.Timestamp);
+            });
+
+            // Configure User
+            modelBuilder.Entity<User>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Username).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.DisplayName).HasMaxLength(200);
+                entity.Property(e => e.PasswordHash).IsRequired().HasMaxLength(200);
+                entity.HasIndex(e => e.Username).IsUnique();
             });
 
             // Configure Deposit

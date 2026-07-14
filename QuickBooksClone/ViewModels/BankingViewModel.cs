@@ -34,11 +34,11 @@ namespace QuickBooksClone.ViewModels
             ReconcileCommand = new RelayCommand(_ => Reconcile());
             ImportCommand = new RelayCommand(_ => Import());
             PrintChecksCommand = new RelayCommand(_ => PrintChecks());
-            VoidDepositCommand = new RelayCommand(async _ => await VoidDepositAsync(),
+            VoidDepositCommand = new AsyncRelayCommand(async _ => await VoidDepositAsync(),
                 _ => SelectedDeposit is { IsVoided: false });
-            RefreshCommand = new RelayCommand(async _ => await LoadAsync());
+            RefreshCommand = new AsyncRelayCommand(async _ => await LoadAsync());
 
-            _ = LoadAsync();
+            RunSafe(LoadAsync);
         }
 
         public ObservableCollection<Payment> UndepositedPayments
@@ -118,7 +118,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             if (window.ShowDialog() == true)
-                _ = LoadAsync();
+                RunSafe(LoadAsync);
         }
 
         private void Transfer()
@@ -128,7 +128,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             if (window.ShowDialog() == true)
-                _ = LoadAsync();
+                RunSafe(LoadAsync);
         }
 
         private void Reconcile()
@@ -138,7 +138,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             window.ShowDialog();
-            _ = LoadAsync();
+            RunSafe(LoadAsync);
         }
 
         private void Import()
@@ -148,7 +148,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             window.ShowDialog();
-            _ = LoadAsync();
+            RunSafe(LoadAsync);
         }
 
         private void PrintChecks()
@@ -158,7 +158,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             window.ShowDialog();
-            _ = LoadAsync();
+            RunSafe(LoadAsync);
         }
 
         private async Task VoidDepositAsync()

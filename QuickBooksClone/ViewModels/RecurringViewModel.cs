@@ -23,12 +23,12 @@ namespace QuickBooksClone.ViewModels
             _context = context;
             _recurringService = recurringService;
 
-            RunDueCommand = new RelayCommand(async _ => await RunDueAsync());
-            ToggleActiveCommand = new RelayCommand(async _ => await ToggleActiveAsync(), _ => SelectedTemplate != null);
-            DeleteCommand = new RelayCommand(async _ => await DeleteAsync(), _ => SelectedTemplate != null);
-            RefreshCommand = new RelayCommand(async _ => await LoadAsync());
+            RunDueCommand = new AsyncRelayCommand(async _ => await RunDueAsync());
+            ToggleActiveCommand = new AsyncRelayCommand(async _ => await ToggleActiveAsync(), _ => SelectedTemplate != null);
+            DeleteCommand = new AsyncRelayCommand(async _ => await DeleteAsync(), _ => SelectedTemplate != null);
+            RefreshCommand = new AsyncRelayCommand(async _ => await LoadAsync());
 
-            _ = LoadAsync();
+            RunSafe(LoadAsync);
         }
 
         public ObservableCollection<RecurringTemplate> Templates

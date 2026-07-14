@@ -1,5 +1,8 @@
+using System;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
+using System.Windows;
 
 namespace QuickBooksClone.ViewModels
 {
@@ -20,6 +23,23 @@ namespace QuickBooksClone.ViewModels
             field = value;
             OnPropertyChanged(propertyName);
             return true;
+        }
+
+        /// <summary>
+        /// Runs fire-and-forget async work (constructor loads, post-dialog
+        /// refreshes) without letting exceptions vanish into async void:
+        /// failures surface as an error dialog instead.
+        /// </summary>
+        protected async void RunSafe(Func<Task> operation)
+        {
+            try
+            {
+                await operation();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "Operation Failed", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
     }
 }

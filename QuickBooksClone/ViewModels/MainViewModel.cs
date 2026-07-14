@@ -1,8 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
+using QuickBooksClone.Core.Utils;
 using QuickBooksClone.Data;
 using QuickBooksClone.Data.Services;
 using QuickBooksClone.Views;
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Input;
 
@@ -34,9 +36,25 @@ namespace QuickBooksClone.ViewModels
             NavigateToJournalEntriesCommand = new RelayCommand(_ => NavigateTo<JournalEntriesViewModel>());
             NavigateToTaxRatesCommand = new RelayCommand(_ => NavigateTo<TaxRatesViewModel>());
             NavigateToReportsCommand = new RelayCommand(_ => NavigateTo<ReportsViewModel>());
-            OpenCompanySettingsCommand = new RelayCommand(_ => OpenCompanySettings());
-            OpenClassesCommand = new RelayCommand(_ => OpenClasses());
+            OpenCompanySettingsCommand = new RelayCommand(_ => OpenCompanySettings(), _ => CurrentUser.CanAccessAccounting);
+            OpenClassesCommand = new RelayCommand(_ => OpenClasses(), _ => CurrentUser.CanAccessAccounting);
+            OpenUsersCommand = new RelayCommand(_ => OpenUsers(), _ => CurrentUser.CanManageUsers);
+            OpenBackupCommand = new RelayCommand(_ => OpenBackup(), _ => CurrentUser.CanAccessAccounting);
+            OpenAuditLogCommand = new RelayCommand(_ => OpenAuditLog(), _ => CurrentUser.CanAccessAccounting);
         }
+
+        /// <summary>Screens the Sales role may open; everything else needs Accountant or Admin.</summary>
+        private static readonly HashSet<Type> SalesAllowed = new()
+        {
+            typeof(DashboardViewModel),
+            typeof(CustomersViewModel),
+            typeof(ItemsViewModel),
+            typeof(EstimatesViewModel),
+            typeof(InvoicesViewModel)
+        };
+
+        public string SignedInText =>
+            $"Signed in: {CurrentUser.Name} ({CurrentUser.Role})";
 
         public ViewModelBase CurrentViewModel
         {
@@ -59,9 +77,21 @@ namespace QuickBooksClone.ViewModels
         public ICommand NavigateToReportsCommand { get; }
         public ICommand OpenCompanySettingsCommand { get; }
         public ICommand OpenClassesCommand { get; }
+        public ICommand OpenUsersCommand { get; }
+        public ICommand OpenBackupCommand { get; }
+        public ICommand OpenAuditLogCommand { get; }
 
         private void NavigateTo<TViewModel>() where TViewModel : ViewModelBase
         {
+            if (!CurrentUser.CanAccessAccounting && !SalesAllowed.Contains(typeof(TViewModel)))
+            {
+                MessageBox.Show(
+                    "Your role (Sales) does not have access to this area. " +
+                    "Ask an administrator if you need it.",
+                    "Access Denied", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             CurrentViewModel = _serviceProvider.GetRequiredService<TViewModel>();
         }
 
@@ -79,6 +109,35 @@ namespace QuickBooksClone.ViewModels
         private void OpenClasses()
         {
             var window = new ClassesWindow(_serviceProvider.GetRequiredService<AccountingDbContext>())
+            {
+                Owner = Application.Current.MainWindow
+            };
+            window.ShowDialog();
+        }
+
+        private void OpenUsers()
+        {
+            var window = new UsersWindow(
+                _serviceProvider.GetRequiredService<AccountingDbContext>(),
+                App.CurrentLicense)
+            {
+                Owner = Application.Current.MainWindow
+            };
+            window.ShowDialog();
+        }
+
+        private void OpenBackup()
+        {
+            var window = new BackupWindow(_serviceProvider.GetRequiredService<AccountingDbContext>())
+            {
+                Owner = Application.Current.MainWindow
+            };
+            window.ShowDialog();
+        }
+
+        private void OpenAuditLog()
+        {
+            var window = new AuditLogWindow(_serviceProvider.GetRequiredService<AccountingDbContext>())
             {
                 Owner = Application.Current.MainWindow
             };

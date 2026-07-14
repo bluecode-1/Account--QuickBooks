@@ -8,6 +8,7 @@ using QuickBooksClone.Licensing;
 using QuickBooksClone.ViewModels;
 using QuickBooksClone.Views;
 using System.IO;
+using System.Linq;
 using System.Windows;
 
 namespace QuickBooksClone
@@ -18,12 +19,32 @@ namespace QuickBooksClone
 
         public App()
         {
+            // U.S. formatting everywhere ($ currency, MM/DD/YYYY dates),
+            // regardless of the Windows locale - this is a U.S. accounting app.
+            var enUs = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+            System.Threading.Thread.CurrentThread.CurrentCulture = enUs;
+            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = enUs;
+            System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = enUs;
+            FrameworkElement.LanguageProperty.OverrideMetadata(
+                typeof(FrameworkElement),
+                new FrameworkPropertyMetadata(
+                    System.Windows.Markup.XmlLanguage.GetLanguage(enUs.IetfLanguageTag)));
+
             _host = Host.CreateDefaultBuilder()
                 .ConfigureServices((context, services) =>
                 {
-                    // Database
-                    services.AddDbContext<AccountingDbContext>(options =>
+                    // Database. A factory is registered for code that needs an
+                    // isolated context (backups, background work), and ONE
+                    // shared context is registered as an explicit singleton:
+                    // this is a single-user desktop app where all data access
+                    // happens on the UI thread, so one unit-of-work keeps
+                    // tracked entities consistent across screens. (Previously
+                    // the context was Scoped but resolved from the root scope,
+                    // which made it an accidental singleton - now intentional.)
+                    services.AddDbContextFactory<AccountingDbContext>(options =>
                         options.UseSqlite("Data Source=accounting.db"));
+                    services.AddSingleton<AccountingDbContext>(sp =>
+                        sp.GetRequiredService<IDbContextFactory<AccountingDbContext>>().CreateDbContext());
 
                     // Repositories
                     services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
@@ -56,8 +77,16 @@ namespace QuickBooksClone
                 .Build();
         }
 
+        /// <summary>The validated license for this session (null while unlicensed).</summary>
+        public static LicenseInfo? CurrentLicense { get; private set; }
+
         protected override async void OnStartup(StartupEventArgs e)
         {
+            // Apply a staged restore and take the daily auto-backup BEFORE any
+            // database connection is opened.
+            ApplyPendingRestore();
+            AutoBackup();
+
             await _host.StartAsync();
 
             // Check license
@@ -69,6 +98,18 @@ namespace QuickBooksClone
 
             // Initialize database
             await InitializeDatabase();
+
+            // First-run company setup wizard, then sign-in
+            if (!await RunSetupIfNeededAsync())
+            {
+                Shutdown();
+                return;
+            }
+            if (!await SignInAsync())
+            {
+                Shutdown();
+                return;
+            }
 
             // Create drafts for any recurring transactions that came due
             await ProcessRecurringTransactions();
@@ -83,6 +124,87 @@ namespace QuickBooksClone
             ShutdownMode = ShutdownMode.OnMainWindowClose;
 
             base.OnStartup(e);
+        }
+
+        /// <summary>Completes a restore staged from the Backup window (item is applied at startup while the file is unlocked).</summary>
+        private static void ApplyPendingRestore()
+        {
+            try
+            {
+                if (!File.Exists(Views.BackupWindow.RestorePendingFile)) return;
+
+                if (File.Exists(Views.BackupWindow.DatabaseFile))
+                    File.Copy(Views.BackupWindow.DatabaseFile, "accounting_pre_restore.db", overwrite: true);
+
+                File.Copy(Views.BackupWindow.RestorePendingFile, Views.BackupWindow.DatabaseFile, overwrite: true);
+                File.Delete(Views.BackupWindow.RestorePendingFile);
+
+                MessageBox.Show(
+                    "The staged backup has been restored. The previous file was kept as accounting_pre_restore.db.",
+                    "Restore Complete", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Restore failed: {ex.Message}", "Restore",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>Keeps one automatic backup per day (last 7) - small businesses lose data constantly.</summary>
+        private static void AutoBackup()
+        {
+            try
+            {
+                if (!File.Exists(Views.BackupWindow.DatabaseFile)) return;
+
+                Directory.CreateDirectory("Backups");
+                string target = Path.Combine("Backups", $"auto_{DateTime.Today:yyyyMMdd}.db");
+                if (!File.Exists(target))
+                    File.Copy(Views.BackupWindow.DatabaseFile, target);
+
+                foreach (var old in Directory.GetFiles("Backups", "auto_*.db")
+                             .OrderByDescending(f => f)
+                             .Skip(7))
+                {
+                    File.Delete(old);
+                }
+            }
+            catch
+            {
+                // Auto-backup must never block startup
+            }
+        }
+
+        private bool _setupJustCompleted;
+
+        private async Task<bool> RunSetupIfNeededAsync()
+        {
+            var context = _host.Services.GetRequiredService<AccountingDbContext>();
+            var settings = await context.CompanySettings.FirstOrDefaultAsync();
+
+            if (settings?.SetupCompleted == true)
+                return true;
+
+            var wizard = new SetupWizardWindow(context,
+                _host.Services.GetRequiredService<PostingService>());
+            bool completed = wizard.ShowDialog() == true;
+            _setupJustCompleted = completed;
+            return completed;
+        }
+
+        private async Task<bool> SignInAsync()
+        {
+            // The setup wizard signs in the admin it just created
+            if (_setupJustCompleted) return true;
+
+            var context = _host.Services.GetRequiredService<AccountingDbContext>();
+
+            // No user accounts (legacy data): the Windows user runs as Admin
+            bool anyUsers = await context.Users.AnyAsync(u => u.IsActive);
+            if (!anyUsers) return true;
+
+            var login = new LoginWindow(context);
+            return login.ShowDialog() == true;
         }
 
         private bool CheckLicense()
@@ -104,6 +226,7 @@ namespace QuickBooksClone
 
                 var licenseManager = new LicenseManager(publicKey);
                 var result = licenseManager.CheckLicense();
+                CurrentLicense = result.LicenseInfo;
 
                 if (!result.IsLicensed)
                 {
@@ -115,6 +238,8 @@ namespace QuickBooksClone
                     {
                         return false;
                     }
+
+                    CurrentLicense = licenseManager.GetLicenseInfo();
                 }
                 else
                 {

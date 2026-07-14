@@ -17,7 +17,9 @@ namespace QuickBooksClone.ViewModels
         private readonly AccountingDbContext _context;
         private readonly PostingService _postingService;
         private ObservableCollection<Invoice> _invoices = new();
+        private System.Collections.Generic.List<Invoice> _allInvoices = new();
         private Invoice? _selectedInvoice;
+        private string _filterText = string.Empty;
 
         public InvoicesViewModel(AccountingDbContext context, PostingService postingService)
         {
@@ -27,21 +29,21 @@ namespace QuickBooksClone.ViewModels
             NewInvoiceCommand = new RelayCommand(_ => NewInvoice());
             EditInvoiceCommand = new RelayCommand(_ => EditInvoice(),
                 _ => SelectedInvoice?.Status == InvoiceStatus.Draft);
-            PostInvoiceCommand = new RelayCommand(async _ => await PostInvoiceAsync(),
+            PostInvoiceCommand = new AsyncRelayCommand(async _ => await PostInvoiceAsync(),
                 _ => SelectedInvoice?.Status == InvoiceStatus.Draft);
             ReceivePaymentCommand = new RelayCommand(_ => ReceivePayment());
-            VoidInvoiceCommand = new RelayCommand(async _ => await VoidInvoiceAsync(),
+            VoidInvoiceCommand = new AsyncRelayCommand(async _ => await VoidInvoiceAsync(),
                 _ => SelectedInvoice != null
                      && SelectedInvoice.Status != InvoiceStatus.Draft
                      && SelectedInvoice.Status != InvoiceStatus.Void);
-            DeleteDraftCommand = new RelayCommand(async _ => await DeleteDraftAsync(),
+            DeleteDraftCommand = new AsyncRelayCommand(async _ => await DeleteDraftAsync(),
                 _ => SelectedInvoice?.Status == InvoiceStatus.Draft);
-            PrintInvoiceCommand = new RelayCommand(async _ => await PrintInvoiceAsync(), _ => SelectedInvoice != null);
-            EmailInvoiceCommand = new RelayCommand(async _ => await EmailInvoiceAsync(), _ => SelectedInvoice != null);
+            PrintInvoiceCommand = new AsyncRelayCommand(async _ => await PrintInvoiceAsync(), _ => SelectedInvoice != null);
+            EmailInvoiceCommand = new AsyncRelayCommand(async _ => await EmailInvoiceAsync(), _ => SelectedInvoice != null);
             MakeRecurringCommand = new RelayCommand(_ => MakeRecurring(), _ => SelectedInvoice != null);
-            RefreshCommand = new RelayCommand(async _ => await LoadInvoicesAsync());
+            RefreshCommand = new AsyncRelayCommand(async _ => await LoadInvoicesAsync());
 
-            _ = LoadInvoicesAsync();
+            RunSafe(LoadInvoicesAsync);
         }
 
         public ObservableCollection<Invoice> Invoices
@@ -54,6 +56,32 @@ namespace QuickBooksClone.ViewModels
         {
             get => _selectedInvoice;
             set => SetProperty(ref _selectedInvoice, value);
+        }
+
+        public string FilterText
+        {
+            get => _filterText;
+            set { SetProperty(ref _filterText, value); ApplyFilter(); }
+        }
+
+        /// <summary>Matches invoice number, customer name, status, exact amount, or date.</summary>
+        private void ApplyFilter()
+        {
+            var filtered = _allInvoices.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(_filterText))
+            {
+                string text = _filterText.Trim();
+                bool isAmount = decimal.TryParse(text, out decimal amount);
+                bool isDate = DateTime.TryParse(text, out DateTime date);
+
+                filtered = _allInvoices.Where(i =>
+                    i.InvoiceNumber.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                    i.Customer.CompanyName.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                    i.Status.ToString().Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                    (isAmount && Math.Abs(i.Total - amount) < 0.005m) ||
+                    (isDate && i.InvoiceDate.Date == date.Date));
+            }
+            Invoices = new ObservableCollection<Invoice>(filtered);
         }
 
         public ICommand NewInvoiceCommand { get; }
@@ -71,14 +99,14 @@ namespace QuickBooksClone.ViewModels
         {
             try
             {
-                var invoices = await _context.Invoices
+                _allInvoices = await _context.Invoices
                     .Include(i => i.Customer)
                     .Include(i => i.InvoiceLines)
                     .OrderByDescending(i => i.InvoiceDate)
                     .ThenByDescending(i => i.Id)
                     .ToListAsync();
 
-                Invoices = new ObservableCollection<Invoice>(invoices);
+                ApplyFilter();
             }
             catch (Exception ex)
             {
@@ -93,7 +121,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             if (window.ShowDialog() == true)
-                _ = LoadInvoicesAsync();
+                RunSafe(LoadInvoicesAsync);
         }
 
         private void EditInvoice()
@@ -105,7 +133,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             if (window.ShowDialog() == true)
-                _ = LoadInvoicesAsync();
+                RunSafe(LoadInvoicesAsync);
         }
 
         private async Task PostInvoiceAsync()
@@ -135,7 +163,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             if (window.ShowDialog() == true)
-                _ = LoadInvoicesAsync();
+                RunSafe(LoadInvoicesAsync);
         }
 
         private async Task VoidInvoiceAsync()

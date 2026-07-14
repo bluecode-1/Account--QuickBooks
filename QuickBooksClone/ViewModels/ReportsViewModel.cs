@@ -62,14 +62,14 @@ namespace QuickBooksClone.ViewModels
             _startDate = new DateTime(DateTime.Today.Year, 1, 1);
             _endDate = DateTime.Today;
 
-            RunReportsCommand = new RelayCommand(async _ => await RunReportsAsync());
+            RunReportsCommand = new AsyncRelayCommand(async _ => await RunReportsAsync());
             ExportCsvCommand = new RelayCommand(_ => ExportCsv());
             PrintCommand = new RelayCommand(_ => Print());
-            MemorizeCommand = new RelayCommand(async _ => await MemorizeAsync());
-            LoadMemorizedCommand = new RelayCommand(async _ => await LoadMemorizedAsync(), _ => SelectedMemorized != null);
-            DeleteMemorizedCommand = new RelayCommand(async _ => await DeleteMemorizedAsync(), _ => SelectedMemorized != null);
+            MemorizeCommand = new AsyncRelayCommand(async _ => await MemorizeAsync());
+            LoadMemorizedCommand = new AsyncRelayCommand(async _ => await LoadMemorizedAsync(), _ => SelectedMemorized != null);
+            DeleteMemorizedCommand = new AsyncRelayCommand(async _ => await DeleteMemorizedAsync(), _ => SelectedMemorized != null);
 
-            _ = InitializeAsync();
+            RunSafe(InitializeAsync);
         }
 
         // ----- report parameters -----

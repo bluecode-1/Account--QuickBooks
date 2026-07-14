@@ -20,10 +20,10 @@ namespace QuickBooksClone.ViewModels
         public ItemsViewModel(AccountingDbContext context)
         {
             _context = context;
-            AddItemCommand = new RelayCommand(async _ => await AddItemAsync());
-            DeleteItemCommand = new RelayCommand(async _ => await DeleteItemAsync(), _ => SelectedItem != null);
-            SaveCommand = new RelayCommand(async _ => await SaveAsync());
-            _ = LoadAsync();
+            AddItemCommand = new AsyncRelayCommand(async _ => await AddItemAsync());
+            DeleteItemCommand = new AsyncRelayCommand(async _ => await DeleteItemAsync(), _ => SelectedItem != null);
+            SaveCommand = new AsyncRelayCommand(async _ => await SaveAsync());
+            RunSafe(LoadAsync);
         }
 
         public ObservableCollection<Item> Items
@@ -88,6 +88,11 @@ namespace QuickBooksClone.ViewModels
                     "Products & Services", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
+
+            var confirm = MessageBox.Show(
+                $"Delete item '{SelectedItem.Name}'? This cannot be undone.",
+                "Delete Item", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes) return;
 
             _context.Items.Remove(SelectedItem);
             await _context.SaveChangesAsync();

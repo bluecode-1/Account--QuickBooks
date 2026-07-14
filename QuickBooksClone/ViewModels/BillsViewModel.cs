@@ -17,7 +17,9 @@ namespace QuickBooksClone.ViewModels
         private readonly AccountingDbContext _context;
         private readonly PostingService _postingService;
         private ObservableCollection<Bill> _bills = new();
+        private System.Collections.Generic.List<Bill> _allBills = new();
         private Bill? _selectedBill;
+        private string _filterText = string.Empty;
 
         public BillsViewModel(AccountingDbContext context, PostingService postingService)
         {
@@ -27,19 +29,19 @@ namespace QuickBooksClone.ViewModels
             NewBillCommand = new RelayCommand(_ => NewBill());
             EditBillCommand = new RelayCommand(_ => EditBill(),
                 _ => SelectedBill?.Status == BillStatus.Draft);
-            PostBillCommand = new RelayCommand(async _ => await PostBillAsync(),
+            PostBillCommand = new AsyncRelayCommand(async _ => await PostBillAsync(),
                 _ => SelectedBill?.Status == BillStatus.Draft);
             PayBillsCommand = new RelayCommand(_ => PayBills());
-            VoidBillCommand = new RelayCommand(async _ => await VoidBillAsync(),
+            VoidBillCommand = new AsyncRelayCommand(async _ => await VoidBillAsync(),
                 _ => SelectedBill != null
                      && SelectedBill.Status != BillStatus.Draft
                      && SelectedBill.Status != BillStatus.Void);
-            DeleteDraftCommand = new RelayCommand(async _ => await DeleteDraftAsync(),
+            DeleteDraftCommand = new AsyncRelayCommand(async _ => await DeleteDraftAsync(),
                 _ => SelectedBill?.Status == BillStatus.Draft);
             MakeRecurringCommand = new RelayCommand(_ => MakeRecurring(), _ => SelectedBill != null);
-            RefreshCommand = new RelayCommand(async _ => await LoadBillsAsync());
+            RefreshCommand = new AsyncRelayCommand(async _ => await LoadBillsAsync());
 
-            _ = LoadBillsAsync();
+            RunSafe(LoadBillsAsync);
         }
 
         public ObservableCollection<Bill> Bills
@@ -52,6 +54,32 @@ namespace QuickBooksClone.ViewModels
         {
             get => _selectedBill;
             set => SetProperty(ref _selectedBill, value);
+        }
+
+        public string FilterText
+        {
+            get => _filterText;
+            set { SetProperty(ref _filterText, value); ApplyFilter(); }
+        }
+
+        /// <summary>Matches bill number, vendor name, status, exact amount, or date.</summary>
+        private void ApplyFilter()
+        {
+            var filtered = _allBills.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(_filterText))
+            {
+                string text = _filterText.Trim();
+                bool isAmount = decimal.TryParse(text, out decimal amount);
+                bool isDate = DateTime.TryParse(text, out DateTime date);
+
+                filtered = _allBills.Where(b =>
+                    b.BillNumber.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                    b.Vendor.CompanyName.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                    b.Status.ToString().Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                    (isAmount && Math.Abs(b.Total - amount) < 0.005m) ||
+                    (isDate && b.BillDate.Date == date.Date));
+            }
+            Bills = new ObservableCollection<Bill>(filtered);
         }
 
         public ICommand NewBillCommand { get; }
@@ -67,14 +95,14 @@ namespace QuickBooksClone.ViewModels
         {
             try
             {
-                var bills = await _context.Bills
+                _allBills = await _context.Bills
                     .Include(b => b.Vendor)
                     .Include(b => b.BillLines)
                     .OrderByDescending(b => b.BillDate)
                     .ThenByDescending(b => b.Id)
                     .ToListAsync();
 
-                Bills = new ObservableCollection<Bill>(bills);
+                ApplyFilter();
             }
             catch (Exception ex)
             {
@@ -89,7 +117,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             if (window.ShowDialog() == true)
-                _ = LoadBillsAsync();
+                RunSafe(LoadBillsAsync);
         }
 
         private void EditBill()
@@ -101,7 +129,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             if (window.ShowDialog() == true)
-                _ = LoadBillsAsync();
+                RunSafe(LoadBillsAsync);
         }
 
         private async Task PostBillAsync()
@@ -131,7 +159,7 @@ namespace QuickBooksClone.ViewModels
                 Owner = Application.Current.MainWindow
             };
             if (window.ShowDialog() == true)
-                _ = LoadBillsAsync();
+                RunSafe(LoadBillsAsync);
         }
 
         private async Task VoidBillAsync()

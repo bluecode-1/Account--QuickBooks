@@ -23,10 +23,10 @@ namespace QuickBooksClone.ViewModels
             _context = context;
             _postingService = postingService;
             AddAccountCommand = new RelayCommand(_ => AddAccount());
-            DeleteAccountCommand = new RelayCommand(async _ => await DeleteAccountAsync(), _ => SelectedAccount != null);
-            RecalculateCommand = new RelayCommand(async _ => await RecalculateAsync());
-            SaveCommand = new RelayCommand(async _ => await SaveAsync());
-            _ = LoadAccountsAsync();
+            DeleteAccountCommand = new AsyncRelayCommand(async _ => await DeleteAccountAsync(), _ => SelectedAccount != null);
+            RecalculateCommand = new AsyncRelayCommand(async _ => await RecalculateAsync());
+            SaveCommand = new AsyncRelayCommand(async _ => await SaveAsync());
+            RunSafe(LoadAccountsAsync);
         }
 
         public ObservableCollection<Account> Accounts
@@ -94,6 +94,11 @@ namespace QuickBooksClone.ViewModels
                     "Chart of Accounts", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
+
+            var confirm = MessageBox.Show(
+                $"Delete account '{SelectedAccount.AccountNumber} - {SelectedAccount.Name}'? This cannot be undone.",
+                "Delete Account", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes) return;
 
             _context.Accounts.Remove(SelectedAccount);
             await _context.SaveChangesAsync();

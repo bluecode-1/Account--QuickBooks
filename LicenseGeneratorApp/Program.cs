@@ -145,14 +145,23 @@ namespace LicenseGeneratorApp
                 }
             }
 
+            Console.Write("Machine ID to lock license to (blank = any machine): ");
+            string? machineIdInput = Console.ReadLine();
+            Guid machineId = Guid.Empty;
+            if (!string.IsNullOrWhiteSpace(machineIdInput) && !Guid.TryParse(machineIdInput.Trim(), out machineId))
+            {
+                Console.WriteLine("Invalid machine ID format. Generating an unlocked license instead.");
+                machineId = Guid.Empty;
+            }
+
             string privateKey = File.ReadAllText(privateKeyFile);
             var generator = new LicenseGenerator(privateKey);
 
             string license = type switch
             {
-                LicenseType.Trial => generator.GenerateTrialLicense(companyName, email),
-                LicenseType.Professional => generator.GenerateProfessionalLicense(companyName, email, maxUsers),
-                LicenseType.Enterprise => generator.GenerateEnterpriseLicense(companyName, email),
+                LicenseType.Trial => generator.GenerateTrialLicense(companyName, email, machineId),
+                LicenseType.Professional => generator.GenerateProfessionalLicense(companyName, email, maxUsers, machineId),
+                LicenseType.Enterprise => generator.GenerateEnterpriseLicense(companyName, email, machineId),
                 _ => throw new ArgumentException("Invalid license type")
             };
 

@@ -28,17 +28,17 @@ namespace QuickBooksClone.ViewModels
             NewEstimateCommand = new RelayCommand(_ => NewEstimate());
             EditEstimateCommand = new RelayCommand(_ => EditEstimate(),
                 _ => SelectedEstimate != null && SelectedEstimate.Status != EstimateStatus.Converted);
-            MarkAcceptedCommand = new RelayCommand(async _ => await SetStatusAsync(EstimateStatus.Accepted),
+            MarkAcceptedCommand = new AsyncRelayCommand(async _ => await SetStatusAsync(EstimateStatus.Accepted),
                 _ => SelectedEstimate is { Status: EstimateStatus.Draft or EstimateStatus.Sent });
-            MarkRejectedCommand = new RelayCommand(async _ => await SetStatusAsync(EstimateStatus.Rejected),
+            MarkRejectedCommand = new AsyncRelayCommand(async _ => await SetStatusAsync(EstimateStatus.Rejected),
                 _ => SelectedEstimate is { Status: EstimateStatus.Draft or EstimateStatus.Sent });
-            ConvertCommand = new RelayCommand(async _ => await ConvertToInvoiceAsync(),
+            ConvertCommand = new AsyncRelayCommand(async _ => await ConvertToInvoiceAsync(),
                 _ => SelectedEstimate != null && SelectedEstimate.Status != EstimateStatus.Converted);
-            DeleteCommand = new RelayCommand(async _ => await DeleteAsync(),
+            DeleteCommand = new AsyncRelayCommand(async _ => await DeleteAsync(),
                 _ => SelectedEstimate != null && SelectedEstimate.Status != EstimateStatus.Converted);
-            RefreshCommand = new RelayCommand(async _ => await LoadAsync());
+            RefreshCommand = new AsyncRelayCommand(async _ => await LoadAsync());
 
-            _ = LoadAsync();
+            RunSafe(LoadAsync);
         }
 
         public ObservableCollection<Estimate> Estimates
@@ -83,7 +83,7 @@ namespace QuickBooksClone.ViewModels
         {
             var window = new EstimateEditorWindow(_context) { Owner = Application.Current.MainWindow };
             if (window.ShowDialog() == true)
-                _ = LoadAsync();
+                RunSafe(LoadAsync);
         }
 
         private void EditEstimate()
@@ -91,7 +91,7 @@ namespace QuickBooksClone.ViewModels
             if (SelectedEstimate == null) return;
             var window = new EstimateEditorWindow(_context, SelectedEstimate) { Owner = Application.Current.MainWindow };
             if (window.ShowDialog() == true)
-                _ = LoadAsync();
+                RunSafe(LoadAsync);
         }
 
         private async Task SetStatusAsync(EstimateStatus status)

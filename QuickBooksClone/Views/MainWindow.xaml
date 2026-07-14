@@ -61,6 +61,7 @@
                 Background="#2C3E50"
                 BorderBrush="#34495E"
                 BorderThickness="0,0,1,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
                 <!-- Logo/Title -->
                 <Border Background="#1A252F" Padding="15" Margin="0,0,0,10">
@@ -162,7 +163,26 @@
                 <Button Content="Recurring"
                         Command="{Binding NavigateToRecurringCommand}"
                         Style="{StaticResource NavButtonStyle}"/>
+
+                <Button Content="Users &amp; Roles"
+                        Command="{Binding OpenUsersCommand}"
+                        Style="{StaticResource NavButtonStyle}"/>
+
+                <Button Content="Backup / Restore"
+                        Command="{Binding OpenBackupCommand}"
+                        Style="{StaticResource NavButtonStyle}"/>
+
+                <Button Content="Audit Log"
+                        Command="{Binding OpenAuditLogCommand}"
+                        Style="{StaticResource NavButtonStyle}"/>
+
+                <TextBlock Text="{Binding SignedInText}"
+                           Foreground="#95A5A6"
+                           FontSize="10"
+                           TextWrapping="Wrap"
+                           Margin="15,20,15,10"/>
             </StackPanel>
+            </ScrollViewer>
         </Border>
 
         <!-- Main Content Area -->

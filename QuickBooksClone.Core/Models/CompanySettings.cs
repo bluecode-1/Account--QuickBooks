@@ -20,6 +20,9 @@ namespace QuickBooksClone.Core.Models
         /// <summary>Path to a logo image shown on printed invoices.</summary>
         public string LogoPath { get; set; } = string.Empty;
 
+        /// <summary>True once the first-run company setup wizard has completed.</summary>
+        public bool SetupCompleted { get; set; }
+
         /// <summary>
         /// First month of the fiscal year (1 = January for calendar-year filers,
         /// e.g. 7 = July for a July-June fiscal year).

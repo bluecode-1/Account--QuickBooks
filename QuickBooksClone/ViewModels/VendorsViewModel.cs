@@ -15,15 +15,17 @@ namespace QuickBooksClone.ViewModels
     {
         private readonly AccountingDbContext _context;
         private ObservableCollection<Vendor> _vendors = new();
+        private System.Collections.Generic.List<Vendor> _allVendors = new();
         private Vendor? _selectedVendor;
+        private string _filterText = string.Empty;
 
         public VendorsViewModel(AccountingDbContext context)
         {
             _context = context;
             AddVendorCommand = new RelayCommand(_ => AddVendor());
-            DeleteVendorCommand = new RelayCommand(async _ => await DeleteVendorAsync(), _ => SelectedVendor != null);
-            SaveCommand = new RelayCommand(async _ => await SaveAsync());
-            _ = LoadVendorsAsync();
+            DeleteVendorCommand = new AsyncRelayCommand(async _ => await DeleteVendorAsync(), _ => SelectedVendor != null);
+            SaveCommand = new AsyncRelayCommand(async _ => await SaveAsync());
+            RunSafe(LoadVendorsAsync);
         }
 
         public ObservableCollection<Vendor> Vendors
@@ -38,17 +40,35 @@ namespace QuickBooksClone.ViewModels
             set => SetProperty(ref _selectedVendor, value);
         }
 
+        public string FilterText
+        {
+            get => _filterText;
+            set { SetProperty(ref _filterText, value); ApplyFilter(); }
+        }
+
+        private void ApplyFilter()
+        {
+            var filtered = string.IsNullOrWhiteSpace(_filterText)
+                ? _allVendors
+                : _allVendors.Where(v =>
+                    v.CompanyName.Contains(_filterText, StringComparison.OrdinalIgnoreCase) ||
+                    v.ContactName.Contains(_filterText, StringComparison.OrdinalIgnoreCase) ||
+                    v.Email.Contains(_filterText, StringComparison.OrdinalIgnoreCase) ||
+                    v.VendorNumber.Contains(_filterText, StringComparison.OrdinalIgnoreCase)).ToList();
+            Vendors = new ObservableCollection<Vendor>(filtered);
+        }
+
         public ICommand AddVendorCommand { get; }
         public ICommand DeleteVendorCommand { get; }
         public ICommand SaveCommand { get; }
 
         private async Task LoadVendorsAsync()
         {
-            var vendors = await _context.Vendors
+            _allVendors = await _context.Vendors
                 .OrderBy(v => v.CompanyName)
                 .ToListAsync();
 
-            Vendors = new ObservableCollection<Vendor>(vendors);
+            ApplyFilter();
         }
 
         private void AddVendor()
@@ -80,6 +100,11 @@ namespace QuickBooksClone.ViewModels
                     "Vendors", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
+
+            var confirm = MessageBox.Show(
+                $"Delete vendor '{SelectedVendor.CompanyName}'? This cannot be undone.",
+                "Delete Vendor", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes) return;
 
             _context.Vendors.Remove(SelectedVendor);
             await _context.SaveChangesAsync();

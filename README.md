@@ -23,6 +23,16 @@ A comprehensive desktop accounting management application similar to QuickBooks,
   - Sales Tax Liability by jurisdiction and 1099 Summary
 - **Export** - Every report exports to CSV (opens in Excel) or prints; choose the "Microsoft Print to PDF" printer to save a PDF
 
+### Application Quality & Security
+- **First-run setup wizard** - Company name, EIN, address, fiscal year, industry-based chart of accounts add-ons (Services, Retail, Construction, Restaurant), and the admin account
+- **Multi-user with roles** - Sign-in screen, salted-hash passwords, and three roles: Sales (customers/estimates/invoices), Accountant (everything but users), Admin (everything). Active user count is enforced against the license's MaxUsers seats
+- **Audit log** - Every add/change/delete is recorded automatically with user, timestamp, record type, and changed fields; searchable viewer under Company
+- **Backup & restore** - Automatic daily backup on startup (last 7 kept), one-click consistent manual backup (SQLite VACUUM INTO), and staged restore applied at next launch with a pre-restore safety copy
+- **Search everywhere** - Filter customers, vendors, invoices, bills, and journal entries by name, number, status, exact amount, or date
+- **Hardware-locked licensing (optional)** - Licenses may be bound to a machine ID (shown on the activation screen); unlocked licenses work anywhere
+- **U.S. formatting guaranteed** - $ currency and MM/DD/YYYY dates regardless of the Windows locale
+- **Safety rails** - Confirmation dialogs on every delete, duplicate document-number prevention, activity guards (records in use can't be deleted), and async operations that surface errors instead of crashing
+
 ### Business Operations
 - **Products & Services (Items)** - Reusable items with default description, price, income account, and taxability; picking an item on an invoice or estimate line fills everything in
 - **Estimates/Quotes** - Full estimate editor; mark Accepted/Rejected and convert accepted estimates to draft invoices with one click
