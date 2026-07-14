@@ -48,6 +48,20 @@
                             Style="{StaticResource PrimaryButtonStyle}"
                             VerticalAlignment="Bottom" Height="28" Width="100"/>
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <TextBlock Text="Memorized:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox ItemsSource="{Binding MemorizedReports}"
+                              SelectedItem="{Binding SelectedMemorized}"
+                              DisplayMemberPath="Name"
+                              Width="260" Margin="0,0,8,0"/>
+                    <Button Content="Load" Command="{Binding LoadMemorizedCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}" Width="70" Margin="0,0,5,0"/>
+                    <Button Content="Delete" Command="{Binding DeleteMemorizedCommand}"
+                            Style="{StaticResource DangerButtonStyle}" Width="70" Margin="0,0,15,0"/>
+                    <Button Content="Memorize Current..." Command="{Binding MemorizeCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}" Width="150"/>
+                </StackPanel>
+
                 <TextBlock FontSize="11" Foreground="#7F8C8D" Margin="0,8,0,0">
                     <Run Text="{Binding FiscalYearNote}"/>
                     <Run Text="  |  Export CSV opens in Excel. Print / PDF: choose the 'Microsoft Print to PDF' printer to save a PDF."/>
@@ -338,6 +352,26 @@
                             <DataGridCheckBoxColumn Header="≥ $600" Binding="{Binding MeetsThreshold}" Width="70"/>
                         </DataGrid.Columns>
                     </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <!-- 10: P&L by Class -->
+            <TabItem Header="P&amp;L by Class">
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0"
+                               Text="Segmented P&amp;L (accrual): one column per class/location tag for the selected date range. Manage tags via Company > Classes; tag invoices and bills in their editors."
+                               FontSize="11" Foreground="#7F8C8D" Margin="0,0,0,8" TextWrapping="Wrap"/>
+
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding PnLByClassView}"
+                              AutoGenerateColumns="True"
+                              AutoGeneratingColumn="PeriodGrid_AutoGeneratingColumn"
+                              CanUserAddRows="False" IsReadOnly="True"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderThickness="0"/>
                 </Grid>
             </TabItem>
         </TabControl>

@@ -28,10 +28,11 @@ namespace QuickBooksClone
                     // Repositories
                     services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
-                    // Posting engine, reports, and banking
+                    // Posting engine, reports, banking, and recurring
                     services.AddScoped<PostingService>();
                     services.AddScoped<ReportingService>();
                     services.AddScoped<BankingService>();
+                    services.AddScoped<RecurringService>();
 
                     // ViewModels
                     services.AddTransient<MainViewModel>();
@@ -44,6 +45,9 @@ namespace QuickBooksClone
                     services.AddTransient<JournalEntriesViewModel>();
                     services.AddTransient<TaxRatesViewModel>();
                     services.AddTransient<BankingViewModel>();
+                    services.AddTransient<ItemsViewModel>();
+                    services.AddTransient<EstimatesViewModel>();
+                    services.AddTransient<RecurringViewModel>();
                     services.AddTransient<ReportsViewModel>();
 
                     // Views
@@ -65,6 +69,9 @@ namespace QuickBooksClone
 
             // Initialize database
             await InitializeDatabase();
+
+            // Create drafts for any recurring transactions that came due
+            await ProcessRecurringTransactions();
 
             // Show main window
             var mainWindow = _host.Services.GetRequiredService<MainWindow>();
@@ -165,6 +172,30 @@ namespace QuickBooksClone
             // (Do not call MigrateAsync here - with no migrations defined it would
             // create an empty database and EnsureCreated would then skip table creation.)
             await context.Database.EnsureCreatedAsync();
+        }
+
+        private async Task ProcessRecurringTransactions()
+        {
+            try
+            {
+                using var scope = _host.Services.CreateScope();
+                var recurringService = scope.ServiceProvider.GetRequiredService<RecurringService>();
+                int created = await recurringService.ProcessDueTemplatesAsync();
+
+                if (created > 0)
+                {
+                    MessageBox.Show(
+                        $"{created} recurring draft document(s) were created and are ready for review " +
+                        "on the Invoices/Bills screens.",
+                        "Recurring Transactions",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                }
+            }
+            catch
+            {
+                // Recurring processing must never block application startup
+            }
         }
 
         protected override async void OnExit(ExitEventArgs e)

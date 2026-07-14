@@ -23,6 +23,16 @@ A comprehensive desktop accounting management application similar to QuickBooks,
   - Sales Tax Liability by jurisdiction and 1099 Summary
 - **Export** - Every report exports to CSV (opens in Excel) or prints; choose the "Microsoft Print to PDF" printer to save a PDF
 
+### Business Operations
+- **Products & Services (Items)** - Reusable items with default description, price, income account, and taxability; picking an item on an invoice or estimate line fills everything in
+- **Estimates/Quotes** - Full estimate editor; mark Accepted/Rejected and convert accepted estimates to draft invoices with one click
+- **Recurring Transactions** - Turn any invoice or bill into a weekly/monthly/quarterly/yearly schedule; due occurrences are cloned as drafts automatically at startup (or on demand) for review
+- **Invoice Printing & Email** - Professional invoice layout with your company logo and address; print or save to PDF, and compose the customer email in your default mail client
+- **Customer Statements** - Balance-forward statements for any date range with opening balance, charges, payments, running balance - printable and exportable
+- **Payment Terms Enforcement** - Due dates auto-calculate from the customer's/vendor's terms (Net 15/30/60/90, Due on Receipt)
+- **Class/Location Tracking** - Tag invoices and bills by department or location; segmented **P&L by Class** report shows one column per tag
+- **Memorized Reports** - Save any report configuration (tab, date range, basis, options) by name and reload it with one click
+
 ### Banking & Money Management
 - **Undeposited Funds** - Customer payments default into the 1050 Undeposited Funds holding account (QuickBooks-style), then get grouped into bank deposits
 - **Make Deposit** - Select held payments, pick the bank account, and record one deposit that matches how the bank statement will show it (Dr Bank / Cr Undeposited Funds)

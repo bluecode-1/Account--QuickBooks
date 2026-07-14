@@ -20,6 +20,10 @@ namespace QuickBooksClone.Core.Models
         public string Notes { get; set; } = string.Empty;
         public decimal SubTotal => BillLines.Sum(l => l.Total);
         public decimal TaxRate { get; set; }
+
+        /// <summary>Optional class/location tag for segmented reporting.</summary>
+        public int? ClassId { get; set; }
+
         public decimal TaxAmount => SubTotal * TaxRate / 100;
         public decimal Total => SubTotal + TaxAmount;
         public decimal AmountPaid { get; set; }

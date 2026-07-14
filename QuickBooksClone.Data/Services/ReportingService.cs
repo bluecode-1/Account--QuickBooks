@@ -119,6 +119,24 @@ namespace QuickBooksClone.Data.Services
         public List<PnLPeriodRow> Rows { get; init; } = new();
     }
 
+    public class StatementRow
+    {
+        public DateTime Date { get; init; }
+        public string Type { get; init; } = string.Empty;       // Invoice / Payment
+        public string Number { get; init; } = string.Empty;
+        public decimal? Charge { get; init; }
+        public decimal? Payment { get; init; }
+        public decimal Balance { get; init; }
+    }
+
+    public class CustomerStatement
+    {
+        public string CustomerName { get; init; } = string.Empty;
+        public decimal OpeningBalance { get; init; }
+        public List<StatementRow> Rows { get; init; } = new();
+        public decimal EndingBalance { get; init; }
+    }
+
     /// <summary>
     /// Report queries: Profit &amp; Loss on either accounting basis,
     /// Sales Tax Liability by jurisdiction, and 1099 vendor payment summary.
@@ -726,6 +744,179 @@ namespace QuickBooksClone.Data.Services
             rows.Add(BuildSummary("NET INCOME", i => summaryByPeriod[0][i] - summaryByPeriod[1][i]));
 
             return new PnLPeriodReport { PeriodNames = periodNames, Rows = rows };
+        }
+
+        // ------------------------------------------------------------------
+        // Profit & Loss by Class (segmented reporting)
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// P&amp;L segmented by class/location tag (accrual): one column per
+        /// class with activity plus "Unassigned", ending with summary rows.
+        /// </summary>
+        public async Task<PnLPeriodReport> GetPnLByClassAsync(DateTime start, DateTime end)
+        {
+            var from = start.Date;
+            var cutoff = end.Date.AddDays(1);
+
+            var classes = await _context.TrackingClasses
+                .OrderBy(c => c.Name)
+                .ToListAsync();
+
+            var lines = await _context.JournalEntryLines
+                .Include(l => l.Account)
+                .Include(l => l.JournalEntry)
+                .Where(l => l.JournalEntry.IsPosted
+                         && l.JournalEntry.SourceType != JournalSourceType.Closing
+                         && l.JournalEntry.EntryDate >= from
+                         && l.JournalEntry.EntryDate < cutoff)
+                .ToListAsync();
+
+            var pnlLines = lines
+                .Where(l => l.Account.Type is AccountType.Revenue or AccountType.Expense)
+                .ToList();
+
+            // Columns: classes that have activity, then Unassigned, then Total
+            var activeClassIds = pnlLines
+                .Where(l => l.ClassId.HasValue)
+                .Select(l => l.ClassId!.Value)
+                .Distinct()
+                .ToHashSet();
+            var columns = classes.Where(c => activeClassIds.Contains(c.Id)).ToList();
+
+            var periodNames = columns.Select(c => c.Name).ToList();
+            periodNames.Add("Unassigned");
+            int periodCount = periodNames.Count;
+
+            int ColumnIndex(int? classId)
+            {
+                if (classId.HasValue)
+                {
+                    int index = columns.FindIndex(c => c.Id == classId.Value);
+                    if (index >= 0) return index;
+                }
+                return periodCount - 1; // Unassigned
+            }
+
+            var rows = new List<PnLPeriodRow>();
+            var revenueTotals = new decimal[periodCount];
+            var expenseTotals = new decimal[periodCount];
+
+            foreach (var group in pnlLines
+                         .GroupBy(l => l.Account)
+                         .OrderBy(g => g.Key.Type == AccountType.Revenue ? 0 : 1)
+                         .ThenBy(g => g.Key.AccountNumber))
+            {
+                var account = group.Key;
+                bool isRevenue = account.Type == AccountType.Revenue;
+                var amounts = new decimal[periodCount];
+
+                foreach (var line in group)
+                {
+                    decimal amount = isRevenue
+                        ? line.CreditAmount - line.DebitAmount
+                        : line.DebitAmount - line.CreditAmount;
+                    int index = ColumnIndex(line.ClassId);
+                    amounts[index] += amount;
+                    if (isRevenue) revenueTotals[index] += amount;
+                    else expenseTotals[index] += amount;
+                }
+
+                if (amounts.All(a => a == 0)) continue;
+
+                rows.Add(new PnLPeriodRow
+                {
+                    Section = isRevenue ? "Revenue" : "Expenses",
+                    AccountName = $"{account.AccountNumber} - {account.Name}",
+                    Amounts = amounts,
+                    Total = amounts.Sum()
+                });
+            }
+
+            PnLPeriodRow Summary(string name, decimal[] values) => new()
+            {
+                Section = "Summary",
+                AccountName = name,
+                Amounts = values,
+                Total = values.Sum()
+            };
+
+            rows.Add(Summary("TOTAL REVENUE", revenueTotals));
+            rows.Add(Summary("TOTAL EXPENSES", expenseTotals));
+            rows.Add(Summary("NET INCOME",
+                Enumerable.Range(0, periodCount).Select(i => revenueTotals[i] - expenseTotals[i]).ToArray()));
+
+            return new PnLPeriodReport { PeriodNames = periodNames, Rows = rows };
+        }
+
+        // ------------------------------------------------------------------
+        // Customer statements
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Balance-forward customer statement: opening balance, then every
+        /// invoice (charge) and payment (credit) in the range with a running
+        /// balance.
+        /// </summary>
+        public async Task<CustomerStatement> GetCustomerStatementAsync(int customerId, DateTime start, DateTime end)
+        {
+            var from = start.Date;
+            var cutoff = end.Date.AddDays(1);
+
+            var customer = await _context.Customers.FirstAsync(c => c.Id == customerId);
+
+            var invoices = await _context.Invoices
+                .Include(i => i.InvoiceLines)
+                .Where(i => i.CustomerId == customerId
+                         && i.Status != InvoiceStatus.Draft
+                         && i.Status != InvoiceStatus.Void
+                         && i.InvoiceDate < cutoff)
+                .ToListAsync();
+
+            var payments = await _context.Payments
+                .Where(p => p.CustomerId == customerId
+                         && p.Type == PaymentType.CustomerPayment
+                         && !p.IsVoided
+                         && p.PaymentDate < cutoff)
+                .ToListAsync();
+
+            decimal opening =
+                invoices.Where(i => i.InvoiceDate < from).Sum(i => i.Total)
+                - payments.Where(p => p.PaymentDate < from).Sum(p => p.Amount);
+
+            var activity = invoices
+                .Where(i => i.InvoiceDate >= from)
+                .Select(i => new { i.InvoiceDate, Type = "Invoice", Number = i.InvoiceNumber, Charge = (decimal?)i.Total, Payment = (decimal?)null })
+                .Concat(payments
+                    .Where(p => p.PaymentDate >= from)
+                    .Select(p => new { InvoiceDate = p.PaymentDate, Type = "Payment", Number = p.PaymentNumber, Charge = (decimal?)null, Payment = (decimal?)p.Amount }))
+                .OrderBy(a => a.InvoiceDate)
+                .ThenBy(a => a.Type)
+                .ToList();
+
+            var rows = new List<StatementRow>();
+            decimal running = opening;
+            foreach (var entry in activity)
+            {
+                running += (entry.Charge ?? 0) - (entry.Payment ?? 0);
+                rows.Add(new StatementRow
+                {
+                    Date = entry.InvoiceDate,
+                    Type = entry.Type,
+                    Number = entry.Number,
+                    Charge = entry.Charge,
+                    Payment = entry.Payment,
+                    Balance = running
+                });
+            }
+
+            return new CustomerStatement
+            {
+                CustomerName = customer.CompanyName,
+                OpeningBalance = opening,
+                Rows = rows,
+                EndingBalance = running
+            };
         }
 
         // ------------------------------------------------------------------

@@ -14,7 +14,11 @@
             <Button Content="Add Customer" Command="{Binding AddCustomerCommand}"
                     Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
             <Button Content="Delete" Command="{Binding DeleteCustomerCommand}"
-                    Style="{StaticResource DangerButtonStyle}"/>
+                    Style="{StaticResource DangerButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Save Changes" Command="{Binding SaveCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Statement..." Command="{Binding StatementCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}"/>
         </StackPanel>
 
         <DataGrid Grid.Row="2" ItemsSource="{Binding Customers}"

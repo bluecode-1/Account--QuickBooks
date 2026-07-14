@@ -1,5 +1,9 @@
+using Microsoft.EntityFrameworkCore;
+using QuickBooksClone.Core.Models;
+using QuickBooksClone.Data;
 using QuickBooksClone.Data.Services;
 using QuickBooksClone.Services;
+using QuickBooksClone.Views;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -13,6 +17,7 @@ namespace QuickBooksClone.ViewModels
 {
     public class ReportsViewModel : ViewModelBase
     {
+        private readonly AccountingDbContext _context;
         private readonly ReportingService _reportingService;
         private readonly PostingService _postingService;
 
@@ -26,6 +31,9 @@ namespace QuickBooksClone.ViewModels
 
         private ObservableCollection<PnLRow> _pnlRows = new();
         private DataView? _pnlPeriodView;
+        private DataView? _pnlByClassView;
+        private ObservableCollection<MemorizedReport> _memorizedReports = new();
+        private MemorizedReport? _selectedMemorized;
         private ObservableCollection<BalanceSheetRow> _balanceSheetRows = new();
         private ObservableCollection<CashFlowRow> _cashFlowRows = new();
         private ObservableCollection<TrialBalanceRow> _trialBalanceRows = new();
@@ -45,8 +53,9 @@ namespace QuickBooksClone.ViewModels
         private decimal _netCashChange;
         private decimal _endingCash;
 
-        public ReportsViewModel(ReportingService reportingService, PostingService postingService)
+        public ReportsViewModel(AccountingDbContext context, ReportingService reportingService, PostingService postingService)
         {
+            _context = context;
             _reportingService = reportingService;
             _postingService = postingService;
 
@@ -56,6 +65,9 @@ namespace QuickBooksClone.ViewModels
             RunReportsCommand = new RelayCommand(async _ => await RunReportsAsync());
             ExportCsvCommand = new RelayCommand(_ => ExportCsv());
             PrintCommand = new RelayCommand(_ => Print());
+            MemorizeCommand = new RelayCommand(async _ => await MemorizeAsync());
+            LoadMemorizedCommand = new RelayCommand(async _ => await LoadMemorizedAsync(), _ => SelectedMemorized != null);
+            DeleteMemorizedCommand = new RelayCommand(async _ => await DeleteMemorizedAsync(), _ => SelectedMemorized != null);
 
             _ = InitializeAsync();
         }
@@ -120,6 +132,24 @@ namespace QuickBooksClone.ViewModels
         {
             get => _pnlPeriodView;
             set => SetProperty(ref _pnlPeriodView, value);
+        }
+
+        public DataView? PnLByClassView
+        {
+            get => _pnlByClassView;
+            set => SetProperty(ref _pnlByClassView, value);
+        }
+
+        public ObservableCollection<MemorizedReport> MemorizedReports
+        {
+            get => _memorizedReports;
+            set => SetProperty(ref _memorizedReports, value);
+        }
+
+        public MemorizedReport? SelectedMemorized
+        {
+            get => _selectedMemorized;
+            set => SetProperty(ref _selectedMemorized, value);
         }
 
         public ObservableCollection<BalanceSheetRow> BalanceSheetRows
@@ -231,6 +261,9 @@ namespace QuickBooksClone.ViewModels
         public ICommand RunReportsCommand { get; }
         public ICommand ExportCsvCommand { get; }
         public ICommand PrintCommand { get; }
+        public ICommand MemorizeCommand { get; }
+        public ICommand LoadMemorizedCommand { get; }
+        public ICommand DeleteMemorizedCommand { get; }
 
         private async Task InitializeAsync()
         {
@@ -272,6 +305,14 @@ namespace QuickBooksClone.ViewModels
                 // P&L by period (uses the end date's year)
                 var periodReport = await _reportingService.GetPnLByPeriodAsync(EndDate.Year, SelectedGranularity);
                 PnLPeriodView = BuildPeriodTable(periodReport).DefaultView;
+
+                // P&L by class (segmented)
+                var classReport = await _reportingService.GetPnLByClassAsync(StartDate, EndDate);
+                PnLByClassView = BuildPeriodTable(classReport).DefaultView;
+
+                // Memorized reports list
+                MemorizedReports = new ObservableCollection<MemorizedReport>(
+                    await _context.MemorizedReports.OrderBy(m => m.Name).ToListAsync());
 
                 // Balance Sheet as of the end date
                 var balanceSheet = await _reportingService.GetBalanceSheetAsync(EndDate);
@@ -404,11 +445,21 @@ namespace QuickBooksClone.ViewModels
                         SalesTaxRows.Select(r => new object?[]
                             { r.TaxRateName, r.Jurisdiction, r.Agency, r.RatePercent, r.TaxableSales, r.TaxCollected }).ToList());
 
-                default: // 1099 Summary
+                case 9: // 1099 Summary
                     return ($"1099 Summary {Ten99Year}",
                         new[] { "Vendor", "Tax ID", "Form", "W-9 on File", "Total Paid", "Meets $600 Threshold" },
                         Ten99Rows.Select(r => new object?[]
                             { r.VendorName, r.TaxId, r.Form, r.W9OnFile, r.TotalPaid, r.MeetsThreshold }).ToList());
+
+                default: // P&L by Class
+                    if (PnLByClassView?.Table == null)
+                        return ("Profit & Loss by Class", Array.Empty<string>(), new List<object?[]>());
+                    var classTable = PnLByClassView.Table;
+                    var classHeaders = classTable.Columns.Cast<DataColumn>().Select(c => c.ColumnName).ToArray();
+                    var classRows = classTable.Rows.Cast<DataRow>()
+                        .Select(r => r.ItemArray.Select(v => v == DBNull.Value ? null : v).ToArray())
+                        .ToList();
+                    return ($"Profit & Loss by Class {range}", classHeaders, classRows);
             }
 
             static string[] AgingHeaders() => new[]
@@ -435,6 +486,66 @@ namespace QuickBooksClone.ViewModels
             ReportExporter.Print(title,
                 $"Generated {DateTime.Now:g} | Range {StartDate:d} - {EndDate:d}",
                 headers, rows);
+        }
+
+        // ----- memorized reports -----
+
+        private static readonly string[] TabNames =
+        {
+            "Profit & Loss", "P&L by Period", "Balance Sheet", "Cash Flows", "Trial Balance",
+            "General Ledger", "A/R Aging", "A/P Aging", "Sales Tax", "1099 Summary", "P&L by Class"
+        };
+
+        private async Task MemorizeAsync()
+        {
+            string tabName = SelectedTabIndex >= 0 && SelectedTabIndex < TabNames.Length
+                ? TabNames[SelectedTabIndex]
+                : "Report";
+
+            var window = new MemorizeReportWindow($"{tabName} ({StartDate:MM/dd/yyyy} - {EndDate:MM/dd/yyyy})")
+            {
+                Owner = Application.Current.MainWindow
+            };
+            if (window.ShowDialog() != true) return;
+
+            _context.MemorizedReports.Add(new MemorizedReport
+            {
+                Name = window.ReportName,
+                TabIndex = SelectedTabIndex,
+                StartDate = StartDate,
+                EndDate = EndDate,
+                Basis = (int)SelectedBasis,
+                Granularity = (int)SelectedGranularity,
+                Ten99Year = Ten99Year
+            });
+            await _context.SaveChangesAsync();
+
+            MemorizedReports = new ObservableCollection<MemorizedReport>(
+                await _context.MemorizedReports.OrderBy(m => m.Name).ToListAsync());
+        }
+
+        private async Task LoadMemorizedAsync()
+        {
+            if (SelectedMemorized == null) return;
+
+            StartDate = SelectedMemorized.StartDate;
+            EndDate = SelectedMemorized.EndDate;
+            SelectedBasis = (ReportBasis)SelectedMemorized.Basis;
+            SelectedGranularity = (PnLPeriodGranularity)SelectedMemorized.Granularity;
+            Ten99Year = SelectedMemorized.Ten99Year;
+            SelectedTabIndex = SelectedMemorized.TabIndex;
+
+            await RunReportsAsync();
+        }
+
+        private async Task DeleteMemorizedAsync()
+        {
+            if (SelectedMemorized == null) return;
+
+            _context.MemorizedReports.Remove(SelectedMemorized);
+            await _context.SaveChangesAsync();
+            MemorizedReports = new ObservableCollection<MemorizedReport>(
+                await _context.MemorizedReports.OrderBy(m => m.Name).ToListAsync());
         }
     }
 }

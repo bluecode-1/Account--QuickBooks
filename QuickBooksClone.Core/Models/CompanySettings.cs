@@ -14,6 +14,12 @@ namespace QuickBooksClone.Core.Models
         /// <summary>Company Employer Identification Number, formatted XX-XXXXXXX.</summary>
         public string EIN { get; set; } = string.Empty;
 
+        /// <summary>Mailing address shown on printed invoices and statements.</summary>
+        public string Address { get; set; } = string.Empty;
+
+        /// <summary>Path to a logo image shown on printed invoices.</summary>
+        public string LogoPath { get; set; } = string.Empty;
+
         /// <summary>
         /// First month of the fiscal year (1 = January for calendar-year filers,
         /// e.g. 7 = July for a July-June fiscal year).

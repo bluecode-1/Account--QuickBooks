@@ -53,6 +53,9 @@ namespace QuickBooksClone.Core.Models
         public decimal DebitAmount { get; set; }
         public decimal CreditAmount { get; set; }
 
+        /// <summary>Optional class/location tag copied from the source document.</summary>
+        public int? ClassId { get; set; }
+
         /// <summary>True once this line has been matched to a bank statement (cleared the bank).</summary>
         public bool IsCleared { get; set; }
         public DateTime? ClearedDate { get; set; }

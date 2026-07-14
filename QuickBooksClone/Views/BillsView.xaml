@@ -23,6 +23,8 @@
                     Style="{StaticResource DangerButtonStyle}" Margin="0,0,10,0"/>
             <Button Content="Delete Draft" Command="{Binding DeleteDraftCommand}"
                     Style="{StaticResource DangerButtonStyle}" Margin="0,0,10,0"/>
+            <Button Content="Make Recurring" Command="{Binding MakeRecurringCommand}"
+                    Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
             <Button Content="Refresh" Command="{Binding RefreshCommand}"/>
         </StackPanel>
 

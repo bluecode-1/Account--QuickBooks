@@ -58,6 +58,8 @@ namespace QuickBooksClone.Views
         private readonly PostingService _postingService;
         private readonly Bill? _existing;
         private readonly ObservableCollection<LineRow> _lines = new();
+        private System.Collections.Generic.List<Vendor> _vendors = new();
+        private bool _loading = true;
 
         public BillEditorWindow(AccountingDbContext context, PostingService postingService, Bill? existing = null)
         {
@@ -74,17 +76,25 @@ namespace QuickBooksClone.Views
 
         private async System.Threading.Tasks.Task LoadAsync()
         {
-            var vendors = await _context.Vendors
+            _vendors = await _context.Vendors
                 .Where(v => v.IsActive)
                 .OrderBy(v => v.CompanyName)
                 .ToListAsync();
-            VendorCombo.ItemsSource = vendors;
+            VendorCombo.ItemsSource = _vendors;
 
             var expenseAccounts = await _context.Accounts
                 .Where(a => a.Type == AccountType.Expense && a.IsActive)
                 .OrderBy(a => a.AccountNumber)
                 .ToListAsync();
             LineAccountColumn.ItemsSource = expenseAccounts;
+
+            var classes = await _context.TrackingClasses
+                .Where(c => c.IsActive)
+                .OrderBy(c => c.Name)
+                .ToListAsync();
+            classes.Insert(0, new TrackingClass { Id = 0, Name = "(none)" });
+            ClassCombo.ItemsSource = classes;
+            ClassCombo.SelectedIndex = 0;
 
             if (_existing != null)
             {
@@ -96,6 +106,9 @@ namespace QuickBooksClone.Views
                 TaxRateBox.Text = _existing.TaxRate.ToString("0.##");
                 ReferenceBox.Text = _existing.ReferenceNumber;
                 NotesBox.Text = _existing.Notes;
+
+                if (_existing.ClassId.HasValue)
+                    ClassCombo.SelectedValue = _existing.ClassId.Value;
 
                 foreach (var line in _existing.BillLines.OrderBy(l => l.LineNumber))
                 {
@@ -119,6 +132,7 @@ namespace QuickBooksClone.Views
             }
 
             UpdateTotals();
+            _loading = false;
         }
 
         private void AddNewLine()
@@ -139,6 +153,21 @@ namespace QuickBooksClone.Views
         private void LinesGrid_CellEditEnding(object? sender, DataGridCellEditEndingEventArgs e)
         {
             Dispatcher.BeginInvoke(new Action(UpdateTotals), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        /// <summary>Payment terms enforcement: due date follows the vendor's terms.</summary>
+        private void VendorCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loading) return;
+
+            if (VendorCombo.SelectedValue is int vendorId &&
+                BillDatePicker.SelectedDate.HasValue)
+            {
+                var vendor = _vendors.FirstOrDefault(v => v.Id == vendorId);
+                if (vendor != null)
+                    DueDatePicker.SelectedDate = QuickBooksClone.Core.Utils.PaymentTermsHelper
+                        .GetDueDate(BillDatePicker.SelectedDate.Value, vendor.PaymentTerms);
+            }
         }
 
         private decimal ParseTaxRate()
@@ -193,6 +222,7 @@ namespace QuickBooksClone.Views
             bill.BillDate = BillDatePicker.SelectedDate!.Value;
             bill.DueDate = DueDatePicker.SelectedDate!.Value;
             bill.TaxRate = ParseTaxRate();
+            bill.ClassId = ClassCombo.SelectedValue is int classId && classId != 0 ? classId : null;
             bill.ReferenceNumber = ReferenceBox.Text;
             bill.Notes = NotesBox.Text;
             bill.ModifiedDate = DateTime.Now;

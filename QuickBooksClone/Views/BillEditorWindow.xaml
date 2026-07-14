@@ -30,7 +30,8 @@
 
             <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,10,10">
                 <TextBlock Text="Vendor *" Margin="0,0,0,3"/>
-                <ComboBox x:Name="VendorCombo" DisplayMemberPath="CompanyName" SelectedValuePath="Id"/>
+                <ComboBox x:Name="VendorCombo" DisplayMemberPath="CompanyName" SelectedValuePath="Id"
+                          SelectionChanged="VendorCombo_SelectionChanged"/>
             </StackPanel>
 
             <StackPanel Grid.Row="0" Grid.Column="1" Margin="0,0,10,10">
@@ -58,7 +59,12 @@
                 <TextBox x:Name="ReferenceBox"/>
             </StackPanel>
 
-            <StackPanel Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2">
+            <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,10,0">
+                <TextBlock Text="Class / Location" Margin="0,0,0,3"/>
+                <ComboBox x:Name="ClassCombo" DisplayMemberPath="Name" SelectedValuePath="Id"/>
+            </StackPanel>
+
+            <StackPanel Grid.Row="1" Grid.Column="3">
                 <TextBlock Text="Notes" Margin="0,0,0,3"/>
                 <TextBox x:Name="NotesBox"/>
             </StackPanel>

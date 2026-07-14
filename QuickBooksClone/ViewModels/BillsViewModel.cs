@@ -36,6 +36,7 @@ namespace QuickBooksClone.ViewModels
                      && SelectedBill.Status != BillStatus.Void);
             DeleteDraftCommand = new RelayCommand(async _ => await DeleteDraftAsync(),
                 _ => SelectedBill?.Status == BillStatus.Draft);
+            MakeRecurringCommand = new RelayCommand(_ => MakeRecurring(), _ => SelectedBill != null);
             RefreshCommand = new RelayCommand(async _ => await LoadBillsAsync());
 
             _ = LoadBillsAsync();
@@ -59,6 +60,7 @@ namespace QuickBooksClone.ViewModels
         public ICommand PayBillsCommand { get; }
         public ICommand VoidBillCommand { get; }
         public ICommand DeleteDraftCommand { get; }
+        public ICommand MakeRecurringCommand { get; }
         public ICommand RefreshCommand { get; }
 
         private async Task LoadBillsAsync()
@@ -151,6 +153,21 @@ namespace QuickBooksClone.ViewModels
             {
                 MessageBox.Show(ex.Message, "Void Failed", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        private void MakeRecurring()
+        {
+            if (SelectedBill == null) return;
+
+            var window = new MakeRecurringWindow(
+                _context,
+                Core.Models.RecurringDocType.Bill,
+                SelectedBill.Id,
+                $"Monthly - {SelectedBill.Vendor.CompanyName} ({SelectedBill.BillNumber})")
+            {
+                Owner = Application.Current.MainWindow
+            };
+            window.ShowDialog();
         }
 
         private async Task DeleteDraftAsync()

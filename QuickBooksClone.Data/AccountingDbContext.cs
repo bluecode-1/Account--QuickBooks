@@ -28,6 +28,12 @@ namespace QuickBooksClone.Data
         public DbSet<Deposit> Deposits { get; set; } = null!;
         public DbSet<DepositLine> DepositLines { get; set; } = null!;
         public DbSet<Reconciliation> Reconciliations { get; set; } = null!;
+        public DbSet<Item> Items { get; set; } = null!;
+        public DbSet<Estimate> Estimates { get; set; } = null!;
+        public DbSet<EstimateLine> EstimateLines { get; set; } = null!;
+        public DbSet<RecurringTemplate> RecurringTemplates { get; set; } = null!;
+        public DbSet<TrackingClass> TrackingClasses { get; set; } = null!;
+        public DbSet<MemorizedReport> MemorizedReports { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -205,6 +211,75 @@ namespace QuickBooksClone.Data
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.CompanyName).HasMaxLength(200);
                 entity.Property(e => e.EIN).HasMaxLength(20);
+            });
+
+            // Configure Item
+            modelBuilder.Entity<Item>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.SalesPrice).HasPrecision(18, 2);
+
+                entity.HasOne(e => e.IncomeAccount)
+                    .WithMany()
+                    .HasForeignKey(e => e.IncomeAccountId)
+                    .OnDelete(DeleteBehavior.SetNull);
+            });
+
+            // Configure Estimate
+            modelBuilder.Entity<Estimate>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.EstimateNumber).IsRequired().HasMaxLength(50);
+                entity.Property(e => e.TaxRate).HasPrecision(5, 2);
+
+                entity.HasOne(e => e.Customer)
+                    .WithMany()
+                    .HasForeignKey(e => e.CustomerId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(e => e.TaxGroup)
+                    .WithMany()
+                    .HasForeignKey(e => e.TaxGroupId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                entity.HasIndex(e => e.EstimateNumber).IsUnique();
+            });
+
+            // Configure EstimateLine
+            modelBuilder.Entity<EstimateLine>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.Quantity).HasPrecision(18, 4);
+                entity.Property(e => e.UnitPrice).HasPrecision(18, 2);
+
+                entity.HasOne(e => e.Estimate)
+                    .WithMany(e => e.Lines)
+                    .HasForeignKey(e => e.EstimateId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // Configure RecurringTemplate
+            modelBuilder.Entity<RecurringTemplate>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            });
+
+            // Configure TrackingClass
+            modelBuilder.Entity<TrackingClass>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            });
+
+            // Configure MemorizedReport
+            modelBuilder.Entity<MemorizedReport>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
             });
 
             // Configure Deposit

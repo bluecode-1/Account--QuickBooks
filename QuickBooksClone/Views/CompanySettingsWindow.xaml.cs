@@ -32,10 +32,22 @@ namespace QuickBooksClone.Views
                 CompanyNameBox.Text = settings.CompanyName;
                 EinBox.Text = settings.EIN;
                 FiscalMonthCombo.SelectedIndex = Math.Clamp(settings.FiscalYearStartMonth, 1, 12) - 1;
+                AddressBox.Text = settings.Address;
+                LogoPathBox.Text = settings.LogoPath;
                 ClosingDateText.Text = settings.ClosingDate.HasValue
                     ? $"Books are closed through {settings.ClosingDate.Value:d}."
                     : "Books have not been closed yet.";
             };
+        }
+
+        private void BrowseLogo_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "Image files (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files (*.*)|*.*"
+            };
+            if (dialog.ShowDialog() == true)
+                LogoPathBox.Text = dialog.FileName;
         }
 
         private async void Save_Click(object sender, RoutedEventArgs e)
@@ -60,6 +72,8 @@ namespace QuickBooksClone.Views
                 settings.CompanyName = CompanyNameBox.Text.Trim();
                 settings.EIN = TaxIdFormatter.FormatEin(EinBox.Text);
                 settings.FiscalYearStartMonth = FiscalMonthCombo.SelectedIndex + 1;
+                settings.Address = AddressBox.Text;
+                settings.LogoPath = LogoPathBox.Text.Trim();
                 await _context.SaveChangesAsync();
 
                 DialogResult = true;

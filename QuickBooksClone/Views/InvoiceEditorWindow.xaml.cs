@@ -19,11 +19,18 @@ namespace QuickBooksClone.Views
     {
         public class LineRow : INotifyPropertyChanged
         {
+            private int? _itemId;
             private string _description = string.Empty;
             private decimal _quantity = 1;
             private decimal _unitPrice;
             private int? _accountId;
             private bool _isTaxable = true;
+
+            public int? ItemId
+            {
+                get => _itemId;
+                set { _itemId = value; Notify(nameof(ItemId)); }
+            }
 
             public string Description
             {
@@ -66,6 +73,9 @@ namespace QuickBooksClone.Views
         private readonly Invoice? _existing;
         private readonly ObservableCollection<LineRow> _lines = new();
         private readonly TaxGroup _noTax = new() { Id = 0, Name = "No Tax" };
+        private System.Collections.Generic.List<Item> _items = new();
+        private System.Collections.Generic.List<Customer> _customers = new();
+        private bool _loading = true;
 
         public InvoiceEditorWindow(AccountingDbContext context, PostingService postingService, Invoice? existing = null)
         {
@@ -82,17 +92,31 @@ namespace QuickBooksClone.Views
 
         private async System.Threading.Tasks.Task LoadAsync()
         {
-            var customers = await _context.Customers
+            _customers = await _context.Customers
                 .Where(c => c.IsActive)
                 .OrderBy(c => c.CompanyName)
                 .ToListAsync();
-            CustomerCombo.ItemsSource = customers;
+            CustomerCombo.ItemsSource = _customers;
 
             var incomeAccounts = await _context.Accounts
                 .Where(a => a.Type == AccountType.Revenue && a.IsActive)
                 .OrderBy(a => a.AccountNumber)
                 .ToListAsync();
             LineAccountColumn.ItemsSource = incomeAccounts;
+
+            _items = await _context.Items
+                .Where(i => i.IsActive)
+                .OrderBy(i => i.Name)
+                .ToListAsync();
+            ItemColumn.ItemsSource = _items;
+
+            var classes = await _context.TrackingClasses
+                .Where(c => c.IsActive)
+                .OrderBy(c => c.Name)
+                .ToListAsync();
+            classes.Insert(0, new TrackingClass { Id = 0, Name = "(none)" });
+            ClassCombo.ItemsSource = classes;
+            ClassCombo.SelectedIndex = 0;
 
             var taxGroups = await _context.TaxGroups
                 .Include(g => g.Components).ThenInclude(c => c.TaxRate)
@@ -118,18 +142,20 @@ namespace QuickBooksClone.Views
                     if (match != null) TaxGroupCombo.SelectedItem = match;
                 }
 
+                if (_existing.ClassId.HasValue)
+                    ClassCombo.SelectedValue = _existing.ClassId.Value;
+
                 foreach (var line in _existing.InvoiceLines.OrderBy(l => l.LineNumber))
                 {
-                    var row = new LineRow
+                    AddRow(new LineRow
                     {
+                        ItemId = line.ItemId,
                         Description = line.Description,
                         Quantity = line.Quantity,
                         UnitPrice = line.UnitPrice,
                         AccountId = line.AccountId,
                         IsTaxable = line.IsTaxable
-                    };
-                    row.PropertyChanged += (_, _) => UpdateTotals();
-                    _lines.Add(row);
+                    });
                 }
             }
             else
@@ -141,13 +167,48 @@ namespace QuickBooksClone.Views
             }
 
             UpdateTotals();
+            _loading = false;
         }
 
-        private void AddNewLine()
+        private void AddRow(LineRow row)
         {
-            var row = new LineRow();
-            row.PropertyChanged += (_, _) => UpdateTotals();
+            row.PropertyChanged += (sender, e) =>
+            {
+                if (e.PropertyName == nameof(LineRow.ItemId) && sender is LineRow changed)
+                    ApplyItemDefaults(changed);
+                UpdateTotals();
+            };
             _lines.Add(row);
+        }
+
+        private void AddNewLine() => AddRow(new LineRow());
+
+        /// <summary>Fills a line's description, price, account, and taxability from the chosen item.</summary>
+        private void ApplyItemDefaults(LineRow row)
+        {
+            var item = _items.FirstOrDefault(i => i.Id == row.ItemId);
+            if (item == null) return;
+
+            row.Description = string.IsNullOrWhiteSpace(item.Description) ? item.Name : item.Description;
+            row.UnitPrice = item.SalesPrice;
+            row.AccountId = item.IncomeAccountId;
+            row.IsTaxable = item.IsTaxable;
+        }
+
+        /// <summary>Payment terms enforcement: due date follows the customer's terms.</summary>
+        private void CustomerCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // Don't override the due date of an existing invoice on initial load
+            if (_loading) return;
+
+            if (CustomerCombo.SelectedValue is int customerId &&
+                InvoiceDatePicker.SelectedDate.HasValue)
+            {
+                var customer = _customers.FirstOrDefault(c => c.Id == customerId);
+                if (customer != null)
+                    DueDatePicker.SelectedDate = QuickBooksClone.Core.Utils.PaymentTermsHelper
+                        .GetDueDate(InvoiceDatePicker.SelectedDate.Value, customer.PaymentTerms);
+            }
         }
 
         private void AddLine_Click(object sender, RoutedEventArgs e) => AddNewLine();
@@ -228,6 +289,8 @@ namespace QuickBooksClone.Views
             invoice.TaxGroupId = selectedGroup != null && selectedGroup.Id != 0 ? selectedGroup.Id : null;
             invoice.TaxRate = SelectedTaxRate();
 
+            invoice.ClassId = ClassCombo.SelectedValue is int classId && classId != 0 ? classId : null;
+
             invoice.Notes = NotesBox.Text;
             invoice.ModifiedDate = DateTime.Now;
 
@@ -238,6 +301,7 @@ namespace QuickBooksClone.Views
                 invoice.InvoiceLines.Add(new InvoiceLine
                 {
                     LineNumber = lineNo++,
+                    ItemId = row.ItemId,
                     Description = row.Description,
                     Quantity = row.Quantity,
                     UnitPrice = row.UnitPrice,

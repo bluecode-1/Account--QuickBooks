@@ -36,6 +36,9 @@ namespace QuickBooksClone.ViewModels
                      && SelectedInvoice.Status != InvoiceStatus.Void);
             DeleteDraftCommand = new RelayCommand(async _ => await DeleteDraftAsync(),
                 _ => SelectedInvoice?.Status == InvoiceStatus.Draft);
+            PrintInvoiceCommand = new RelayCommand(async _ => await PrintInvoiceAsync(), _ => SelectedInvoice != null);
+            EmailInvoiceCommand = new RelayCommand(async _ => await EmailInvoiceAsync(), _ => SelectedInvoice != null);
+            MakeRecurringCommand = new RelayCommand(_ => MakeRecurring(), _ => SelectedInvoice != null);
             RefreshCommand = new RelayCommand(async _ => await LoadInvoicesAsync());
 
             _ = LoadInvoicesAsync();
@@ -59,6 +62,9 @@ namespace QuickBooksClone.ViewModels
         public ICommand ReceivePaymentCommand { get; }
         public ICommand VoidInvoiceCommand { get; }
         public ICommand DeleteDraftCommand { get; }
+        public ICommand PrintInvoiceCommand { get; }
+        public ICommand EmailInvoiceCommand { get; }
+        public ICommand MakeRecurringCommand { get; }
         public ICommand RefreshCommand { get; }
 
         private async Task LoadInvoicesAsync()
@@ -151,6 +157,56 @@ namespace QuickBooksClone.ViewModels
             {
                 MessageBox.Show(ex.Message, "Void Failed", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        private async Task PrintInvoiceAsync()
+        {
+            if (SelectedInvoice == null) return;
+
+            try
+            {
+                var settings = await _postingService.GetSettingsAsync();
+                Services.InvoicePrinter.Print(SelectedInvoice, settings);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "Print Failed", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private async Task EmailInvoiceAsync()
+        {
+            if (SelectedInvoice == null) return;
+
+            try
+            {
+                var settings = await _postingService.GetSettingsAsync();
+                Services.InvoicePrinter.Email(SelectedInvoice, settings);
+
+                MessageBox.Show(
+                    "Your mail client opened with the invoice email.\n\n" +
+                    "Tip: use Print / PDF first (choose 'Microsoft Print to PDF') and attach the PDF before sending.",
+                    "Email Invoice", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "Email Failed", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void MakeRecurring()
+        {
+            if (SelectedInvoice == null) return;
+
+            var window = new MakeRecurringWindow(
+                _context,
+                Core.Models.RecurringDocType.Invoice,
+                SelectedInvoice.Id,
+                $"Monthly - {SelectedInvoice.Customer.CompanyName} ({SelectedInvoice.InvoiceNumber})")
+            {
+                Owner = Application.Current.MainWindow
+            };
+            window.ShowDialog();
         }
 
         private async Task DeleteDraftAsync()

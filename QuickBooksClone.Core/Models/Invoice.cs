@@ -27,6 +27,9 @@ namespace QuickBooksClone.Core.Models
         /// <summary>Snapshot of the combined tax rate (%) at the time the invoice was written.</summary>
         public decimal TaxRate { get; set; }
 
+        /// <summary>Optional class/location tag for segmented reporting.</summary>
+        public int? ClassId { get; set; }
+
         /// <summary>Only lines marked taxable are subject to sales tax.</summary>
         public decimal TaxableSubTotal => InvoiceLines.Where(l => l.IsTaxable).Sum(l => l.Total);
         public decimal TaxAmount => TaxableSubTotal * TaxRate / 100;
@@ -47,6 +50,10 @@ namespace QuickBooksClone.Core.Models
         public int InvoiceId { get; set; }
         public Invoice Invoice { get; set; } = null!;
         public int LineNumber { get; set; }
+
+        /// <summary>Optional product/service item this line was filled from.</summary>
+        public int? ItemId { get; set; }
+
         public string Description { get; set; } = string.Empty;
         public decimal Quantity { get; set; } = 1;
         public decimal UnitPrice { get; set; }

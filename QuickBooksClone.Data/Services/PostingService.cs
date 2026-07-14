@@ -206,7 +206,8 @@ namespace QuickBooksClone.Data.Services
                     LineNumber = lineNo++,
                     AccountId = line.AccountId ?? defaultIncome.Id,
                     Description = line.Description,
-                    CreditAmount = line.Total
+                    CreditAmount = line.Total,
+                    ClassId = invoice.ClassId
                 });
             }
 
@@ -278,7 +279,8 @@ namespace QuickBooksClone.Data.Services
                     LineNumber = lineNo++,
                     AccountId = line.AccountId ?? defaultExpense.Id,
                     Description = line.Description,
-                    DebitAmount = line.Total
+                    DebitAmount = line.Total,
+                    ClassId = bill.ClassId
                 });
             }
 

@@ -30,7 +30,8 @@
 
             <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,10,10">
                 <TextBlock Text="Customer *" Margin="0,0,0,3"/>
-                <ComboBox x:Name="CustomerCombo" DisplayMemberPath="CompanyName" SelectedValuePath="Id"/>
+                <ComboBox x:Name="CustomerCombo" DisplayMemberPath="CompanyName" SelectedValuePath="Id"
+                          SelectionChanged="CustomerCombo_SelectionChanged"/>
             </StackPanel>
 
             <StackPanel Grid.Row="0" Grid.Column="1" Margin="0,0,10,10">
@@ -54,7 +55,12 @@
                           SelectionChanged="TaxGroupCombo_SelectionChanged"/>
             </StackPanel>
 
-            <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Margin="0,0,0,0">
+            <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,10,0">
+                <TextBlock Text="Class / Location" Margin="0,0,0,3"/>
+                <ComboBox x:Name="ClassCombo" DisplayMemberPath="Name" SelectedValuePath="Id"/>
+            </StackPanel>
+
+            <StackPanel Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Margin="0,0,0,0">
                 <TextBlock Text="Notes" Margin="0,0,0,3"/>
                 <TextBox x:Name="NotesBox"/>
             </StackPanel>
@@ -79,9 +85,14 @@
                       CellEditEnding="LinesGrid_CellEditEnding"
                       Background="White">
                 <DataGrid.Columns>
+                    <DataGridComboBoxColumn x:Name="ItemColumn" Header="Item"
+                                            SelectedValueBinding="{Binding ItemId}"
+                                            SelectedValuePath="Id"
+                                            DisplayMemberPath="Name"
+                                            Width="140"/>
                     <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*"/>
-                    <DataGridTextColumn Header="Qty" Binding="{Binding Quantity}" Width="80"/>
-                    <DataGridTextColumn Header="Unit Price" Binding="{Binding UnitPrice}" Width="120"/>
+                    <DataGridTextColumn Header="Qty" Binding="{Binding Quantity}" Width="70"/>
+                    <DataGridTextColumn Header="Unit Price" Binding="{Binding UnitPrice}" Width="100"/>
                     <DataGridComboBoxColumn x:Name="LineAccountColumn" Header="Income Account"
                                             SelectedValueBinding="{Binding AccountId}"
                                             SelectedValuePath="Id"
